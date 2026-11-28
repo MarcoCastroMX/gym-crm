@@ -1,6 +1,7 @@
 package org.marco.repository;
 
 import org.marco.model.Trainee;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.util.HashMap;
@@ -9,7 +10,7 @@ import java.util.Optional;
 
 @Repository
 public class InMemoryTraineeDao implements TraineeDao{
-    Map<String, Trainee> traineeMap = new HashMap<>();
+    private Map<String, Trainee> traineeMap;
 
     @Override
     public Trainee createTrainee(Trainee trainee) {
@@ -19,7 +20,11 @@ public class InMemoryTraineeDao implements TraineeDao{
 
     @Override
     public Optional<Trainee> findByUsername(String username) {
-        return Optional.of(traineeMap.get(username));
+        Trainee trainee = traineeMap.get(username);
+        if(trainee == null){
+            return Optional.empty();
+        }
+        return Optional.of(trainee);
     }
 
     @Override
@@ -31,5 +36,10 @@ public class InMemoryTraineeDao implements TraineeDao{
     @Override
     public void deleteTrainee(String username) {
         traineeMap.remove(username);
+    }
+
+    @Autowired
+    public void setTraineeMap(Map<String, Trainee> traineeMap){
+        this.traineeMap = traineeMap;
     }
 }
