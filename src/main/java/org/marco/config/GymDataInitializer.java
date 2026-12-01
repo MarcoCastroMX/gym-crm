@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Scanner;
 
 @Component
-public class GymDataInitializar {
+public class GymDataInitializer {
 
     @Value("${gym.data.path}")
     private String initializeFileRoute;
@@ -57,8 +57,7 @@ public class GymDataInitializar {
             }
         } catch (FileNotFoundException e) {
             LOGGER.error("CSV File does not exist in the route selected: {}", initializeFileRoute, e);
-            throw new RuntimeException(e);
-
+            throw new IllegalStateException(e);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -79,5 +78,9 @@ public class GymDataInitializar {
             }
         }
         return values;
+    }
+
+    public void setInitializeFileRoute(String initializeFileRoute) {
+        this.initializeFileRoute = initializeFileRoute;
     }
 }
