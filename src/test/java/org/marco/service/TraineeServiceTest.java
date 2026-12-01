@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.marco.dto.UpdateTraineeRequest;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
 import org.marco.repository.TraineeDao;
 import org.marco.tools.IdGenerator;
@@ -114,7 +115,7 @@ public class TraineeServiceTest {
     }
 
     @Test
-    void updateTrainee_whenUsernameDoesNoExist_throwRuntimeException(){
+    void updateTrainee_whenUsernameDoesNotExist_throwsEntityNotFoundException(){
         //Arrange
         UpdateTraineeRequest request = new UpdateTraineeRequest(null, null, null, null, "Zapopan");
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
@@ -123,7 +124,8 @@ public class TraineeServiceTest {
         Executable update = () -> traineeService.updateTrainee(USERNAME, request);
 
         //Assert
-        assertThrowsExactly(RuntimeException.class, update);
+        EntityNotFoundException exception = assertThrowsExactly(EntityNotFoundException.class, update);
+        assertEquals("Trainee not found", exception.getMessage());
         verify(traineeDao).findByUsername(USERNAME);
         verify(traineeDao, never()).updateTrainee(any(), any());
     }
@@ -141,7 +143,7 @@ public class TraineeServiceTest {
     }
 
     @Test
-    void deleteTrainee_whenUsernameDoesNotExists_throwsRuntimeException(){
+    void deleteTrainee_whenUsernameDoesNotExist_throwsEntityNotFoundException(){
         //Arrange
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
@@ -149,7 +151,8 @@ public class TraineeServiceTest {
         Executable delete = () -> traineeService.deleteTrainee(USERNAME);
 
         //Assert
-        assertThrowsExactly(RuntimeException.class, delete);
+        EntityNotFoundException exception = assertThrowsExactly(EntityNotFoundException.class, delete);
+        assertEquals("Trainee not found", exception.getMessage());
         verify(traineeDao).findByUsername(USERNAME);
         verify(traineeDao, never()).deleteTrainee(any());
     }
@@ -168,7 +171,7 @@ public class TraineeServiceTest {
     }
 
     @Test
-    void getTrainee_whenUsernameDoesNotExists_throwRuntimeException(){
+    void getTrainee_whenUsernameDoesNotExist_throwsEntityNotFoundException(){
         //Arrange
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
@@ -176,7 +179,8 @@ public class TraineeServiceTest {
         Executable get = () -> traineeService.getTrainee(USERNAME);
 
         //Assert
-        assertThrowsExactly(RuntimeException.class, get);
+        EntityNotFoundException exception = assertThrowsExactly(EntityNotFoundException.class, get);
+        assertEquals("Trainee not found", exception.getMessage());
         verify(traineeDao).findByUsername(USERNAME);
     }
 }

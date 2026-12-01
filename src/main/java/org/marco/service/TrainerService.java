@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.tools.IdGenerator;
 import org.marco.dto.UpdateTrainerRequest;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
 import org.marco.repository.TrainerDao;
@@ -36,8 +37,8 @@ public class TrainerService {
     public Trainer updateTrainer(String username, UpdateTrainerRequest updatedTrainer){
         Optional<Trainer> trainer = trainerDao.findByUsername(username);
         if(trainer.isEmpty()){
-            LOGGER.error("updateTrainer: The username does not exists");
-            throw new RuntimeException();
+            LOGGER.warn("Trainer not found during update");
+            throw new EntityNotFoundException("Trainer");
         }
         Trainer newTrainer = trainer.get();
 
@@ -69,8 +70,8 @@ public class TrainerService {
     public Trainer getTrainer(String username){
         Optional<Trainer> query = trainerDao.findByUsername(username);
         if(query.isEmpty()){
-            LOGGER.error("getTrainer: The username does not exists");
-            throw new RuntimeException();
+            LOGGER.warn("Trainer not found during lookup");
+            throw new EntityNotFoundException("Trainer");
         }
         LOGGER.info("Trainer found with id: {}",query.get().getId());
         return query.get();

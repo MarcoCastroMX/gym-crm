@@ -3,6 +3,7 @@ package org.marco.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
@@ -96,7 +97,8 @@ class TrainingServiceTest {
                 "unknown", "Luis.Perez", "Morning yoga", type, date, 60);
 
         //Assert
-        assertThrows(RuntimeException.class, action);
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
+        assertEquals("Trainee not found", exception.getMessage());
         verify(traineeDao).findByUsername("unknown");
         verify(trainerDao).findByUsername("Luis.Perez");
         verifyNoInteractions(idGenerator, trainingDao);
@@ -117,7 +119,8 @@ class TrainingServiceTest {
                 "Ana.Lopez", "unknown", "Morning yoga", type, date, 60);
 
         //Assert
-        assertThrows(RuntimeException.class, action);
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
+        assertEquals("Trainer not found", exception.getMessage());
         verify(traineeDao).findByUsername("Ana.Lopez");
         verify(trainerDao).findByUsername("unknown");
         verifyNoInteractions(idGenerator, trainingDao);
@@ -147,8 +150,8 @@ class TrainingServiceTest {
         Executable action = () -> trainingService.getTraining(99L);
 
         //Assert
-        RuntimeException exception = assertThrows(RuntimeException.class, action);
-        assertEquals("That id doesn't belong to any Training", exception.getMessage());
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
+        assertEquals("Training not found", exception.getMessage());
         verify(trainingDao).findById(99L);
     }
 }

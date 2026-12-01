@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.GymFacade;
+import org.marco.exception.InitialDataLoadException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -34,32 +35,32 @@ public class GymDataInitializer {
                 if(type.equals("TRAINEE")){
                     if(values.size() != 5){
                         LOGGER.error("Initial CSV load failed at line {}: TRAINEE expects 5 columns, found {}",cont+1,values.size());
-                        throw new RuntimeException();
+                        throw new IllegalArgumentException("TRAINEE row expects 5 columns");
                     }
                     gymFacade.createTrainee(values.get(1),values.get(2),values.get(3),values.get(4));
                 } else if (type.equals("TRAINER")) {
                     if(values.size() != 4){
                         LOGGER.error("Initial CSV load failed at line {}: TRAINER expects 4 columns, found {}",cont+1,values.size());
-                        throw new RuntimeException();
+                        throw new IllegalArgumentException("TRAINER row expects 4 columns");
                     }
                     gymFacade.createTrainer(values.get(1),values.get(2),values.get(3));
                 } else if (type.equals("TRAINING")){
                     if(values.size() != 7){
                         LOGGER.error("Initial CSV load failed at line {}: TRAINING expects 7 columns, found {}",cont+1,values.size());
-                        throw new RuntimeException();
+                        throw new IllegalArgumentException("TRAINING row expects 7 columns");
                     }
                     gymFacade.createTraining(values.get(1),values.get(2),values.get(3),values.get(4),values.get(5), Integer.parseInt(values.get(6)));
                 }else{
                     LOGGER.error("Initial CSV load failed at line {}: Type= {} is not supported",cont+1,type);
-                    throw new RuntimeException();
+                    throw new IllegalArgumentException("Unsupported CSV record type");
                 }
                 cont++;
             }
         } catch (FileNotFoundException e) {
             LOGGER.error("CSV File does not exist in the route selected: {}", initializeFileRoute, e);
-            throw new IllegalStateException(e);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new InitialDataLoadException("Initial CSV file not found", e);
+        } catch (RuntimeException e) {
+            throw new InitialDataLoadException("Initial CSV load failed at line " + (cont + 1), e);
         }
         LOGGER.info("The data has been created correctly: {} registers",cont);
     }

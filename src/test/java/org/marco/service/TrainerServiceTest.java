@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.marco.dto.UpdateTrainerRequest;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
 import org.marco.repository.TrainerDao;
@@ -95,7 +96,8 @@ class TrainerServiceTest {
         Executable action = () -> trainerService.getTrainer("unknown");
 
         //Assert
-        assertThrows(RuntimeException.class, action);
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
+        assertEquals("Trainer not found", exception.getMessage());
         verify(trainerDao).findByUsername("unknown");
     }
 
@@ -135,7 +137,8 @@ class TrainerServiceTest {
         Executable action = () -> trainerService.updateTrainer("unknown", request);
 
         //Assert
-        assertThrows(RuntimeException.class, action);
+        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
+        assertEquals("Trainer not found", exception.getMessage());
         verify(trainerDao).findByUsername("unknown");
         verify(trainerDao, never()).updateTrainer(any(), any(Trainer.class));
     }

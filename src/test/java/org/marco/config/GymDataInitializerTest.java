@@ -6,14 +6,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.GymFacade;
+import org.marco.exception.InitialDataLoadException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
+import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -57,36 +58,45 @@ public class GymDataInitializerTest {
             "TRAINER,Laura,Vega,Strength,extra column",
             "TRAINING,Ana.Lopez,Laura.Vega,Initial Strength,Strength,2026-11-27",
             "TRAINING,Ana.Lopez,Laura.Vega,Initial Strength,Strength,2026-11-27,45,extra column"})
-    void init_whenTypeExistsButSizeIsInvalid_throwsRuntimeException(String line) throws IOException {
+    void init_whenTypeExistsButSizeIsInvalid_throwsInitialDataLoadException(String line) throws IOException {
         //Arrange
         Path csv = tempDir.resolve("gym-data.csv");
         Files.writeString(csv,line);
         gymDataInitializar.setInitializeFileRoute(csv.toString());
 
         //Act + Assert
-        Assertions.assertThrows(RuntimeException.class, gymDataInitializar::init);
+        InitialDataLoadException exception = Assertions.assertThrows(
+                InitialDataLoadException.class, gymDataInitializar::init);
+        Assertions.assertEquals("Initial CSV load failed at line 1", exception.getMessage());
+        Assertions.assertInstanceOf(IllegalArgumentException.class, exception.getCause());
         verifyNoInteractions(gymFacade);
     }
 
     @Test
-    void init_whenTypeIsInvalid_throwsRuntimeException() throws IOException {
+    void init_whenTypeIsInvalid_throwsInitialDataLoadException() throws IOException {
         //Arrange
         Path csv = tempDir.resolve("gym-data.csv");
         Files.writeString(csv,"SELLER,Marco,Antonio");
         gymDataInitializar.setInitializeFileRoute(csv.toString());
 
         //Act + Assert
-        Assertions.assertThrows(RuntimeException.class, gymDataInitializar::init);
+        InitialDataLoadException exception = Assertions.assertThrows(
+                InitialDataLoadException.class, gymDataInitializar::init);
+        Assertions.assertEquals("Initial CSV load failed at line 1", exception.getMessage());
+        Assertions.assertInstanceOf(IllegalArgumentException.class, exception.getCause());
         verifyNoInteractions(gymFacade);
     }
 
     @Test
-    void init_whenFileNotExist_throwsIllegalStateException(){
+    void init_whenFileDoesNotExist_throwsInitialDataLoadException(){
         //Arrange
         gymDataInitializar.setInitializeFileRoute(tempDir.resolve("ghost.csv").toString());
 
         //Act + Assert
-        Assertions.assertThrows(IllegalStateException.class, gymDataInitializar::init);
+        InitialDataLoadException exception = Assertions.assertThrows(
+                InitialDataLoadException.class, gymDataInitializar::init);
+        Assertions.assertEquals("Initial CSV file not found", exception.getMessage());
+        Assertions.assertInstanceOf(FileNotFoundException.class, exception.getCause());
         verifyNoInteractions(gymFacade);
     }
 }

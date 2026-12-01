@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.core.LogEvent;
 import org.marco.model.Trainee;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.tools.IdGenerator;
 import org.marco.model.Training;
@@ -36,7 +37,7 @@ public class TrainingService {
             if(trainerOptional.isEmpty()){
                 LOGGER.warn("Trainer should exists to be assign in a Training");
             }
-            throw new RuntimeException();
+            throw new EntityNotFoundException(traineeOptional.isEmpty() ? "Trainee" : "Trainer");
         }
         long id = idGenerator.nextTrainingId();
         long traineeId = traineeOptional.get().getId();
@@ -51,8 +52,8 @@ public class TrainingService {
     public Training getTraining(long id){
         Optional<Training> query = trainingDao.findById(id);
         if(query.isEmpty()){
-            LOGGER.error("getTraining method has the next error: The id {} does not exists", id);
-            throw new RuntimeException("That id doesn't belong to any Training");
+            LOGGER.warn("Training not found: id={}", id);
+            throw new EntityNotFoundException("Training");
         }
         return query.get();
     }
