@@ -26,7 +26,7 @@ public class TraineeService {
     public Trainee createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address){
         long id = idGenerator.nextUserId();
         String username = usernameGenerator.generateValidUsername(firstName,lastName);
-        Trainee trainee = new Trainee(id,firstName,lastName,username.toString(), passwordGenerator.generatePassword(),dateOfBirth,address);
+        Trainee trainee = new Trainee(id,firstName,lastName, username, passwordGenerator.generatePassword(),dateOfBirth,address);
         Trainee created = traineeDao.createTrainee(trainee);
         LOGGER.info("Trainee created successfully with id: {}",created.getId());
         return created;
