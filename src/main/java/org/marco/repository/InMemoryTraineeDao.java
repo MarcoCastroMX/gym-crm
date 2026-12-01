@@ -4,7 +4,6 @@ import org.marco.model.Trainee;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -34,8 +33,10 @@ public class InMemoryTraineeDao implements TraineeDao{
     }
 
     @Override
-    public void deleteTrainee(String username) {
+    public long deleteTrainee(String username) {
+        long id = traineeMap.get(username).getId();
         traineeMap.remove(username);
+        return id;
     }
 
     @Autowired

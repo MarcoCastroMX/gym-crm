@@ -1,12 +1,14 @@
 package org.marco.service;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.marco.tools.IdGenerator;
 import org.marco.dto.UpdateTrainerRequest;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
-import org.marco.repository.TraineeDao;
 import org.marco.repository.TrainerDao;
 import org.marco.tools.PasswordGenerator;
+import org.marco.tools.UsernameGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,49 +18,61 @@ import java.util.Optional;
 @Service
 public class TrainerService {
     private TrainerDao trainerDao;
-    private TraineeDao traineeDao;
+    private UsernameGenerator usernameGenerator;
     private IdGenerator idGenerator;
     private PasswordGenerator passwordGenerator;
 
+    private static final Logger LOGGER = LogManager.getLogger();
+
     public Trainer createTrainer(String firstName, String lastName, TrainingType specialization){
         long id = idGenerator.nextUserId();
-        StringBuilder username = new StringBuilder(firstName + "." + lastName);
-
-        if(trainerDao.findByUsername(username.toString()).isPresent() || traineeDao.findByUsername(username.toString()).isPresent()){
-            username.append(id);
-        }
-
+        String username = usernameGenerator.generateValidUsername(firstName,lastName);
         Trainer trainer = new Trainer(id,firstName,lastName,username.toString(),passwordGenerator.generatePassword(), specialization);
-        return trainerDao.createTrainer(trainer);
+        Trainer created = trainerDao.createTrainer(trainer);
+        LOGGER.info("Trainer created successfully with id: {}", created.getId());
+        return created;
     }
 
     public Trainer updateTrainer(String username, UpdateTrainerRequest updatedTrainer){
         Optional<Trainer> trainer = trainerDao.findByUsername(username);
         if(trainer.isEmpty()){
-            throw new RuntimeException("That Username doesn't belong to any Trainer");
+            LOGGER.error("updateTrainer: The username does not exists");
+            throw new RuntimeException();
         }
         Trainer newTrainer = trainer.get();
 
-        if(updatedTrainer.firstName() != null)
+        if(updatedTrainer.firstName() != null){
+            LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",newTrainer.getId());
             newTrainer.setFirstName(updatedTrainer.firstName());
+        }
 
-        if(updatedTrainer.lastName()!= null)
+        if(updatedTrainer.lastName()!= null){
+            LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",newTrainer.getId());
             newTrainer.setLastName(updatedTrainer.lastName());
+        }
 
-        if(updatedTrainer.password()!= null)
+        if(updatedTrainer.password()!= null){
+            LOGGER.debug("Trainer profile update requested: id= {}, field=password",newTrainer.getId());
             newTrainer.setPassword(updatedTrainer.password());
+        }
 
-        if(updatedTrainer.specialization()!= null)
+        if(updatedTrainer.specialization()!= null){
+            LOGGER.debug("Trainer profile update requested: id= {}, field=specialization",newTrainer.getId());
             newTrainer.setSpecialization(updatedTrainer.specialization());
+        }
 
-        return trainerDao.updateTrainer(username,newTrainer);
+        Trainer updated = trainerDao.updateTrainer(username,newTrainer);
+        LOGGER.info("Trainer updated correctly with id: {}",updated.getId());
+        return updated;
     }
 
     public Trainer getTrainer(String username){
         Optional<Trainer> query = trainerDao.findByUsername(username);
         if(query.isEmpty()){
-            throw new RuntimeException("That Username doesn't belong to any Trainer");
+            LOGGER.error("getTrainer: The username does not exists");
+            throw new RuntimeException();
         }
+        LOGGER.info("Trainer found with id: {}",query.get().getId());
         return query.get();
     }
 
@@ -68,8 +82,8 @@ public class TrainerService {
     }
 
     @Autowired
-    public void setTraineeDao(TraineeDao traineeDao){
-        this.traineeDao = traineeDao;
+    public void setUsernameGenerator(UsernameGenerator usernameGenerator){
+        this.usernameGenerator = usernameGenerator;
     }
 
     @Autowired

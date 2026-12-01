@@ -1,11 +1,13 @@
 package org.marco.service;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.marco.tools.IdGenerator;
 import org.marco.dto.UpdateTraineeRequest;
 import org.marco.model.Trainee;
 import org.marco.repository.TraineeDao;
-import org.marco.repository.TrainerDao;
 import org.marco.tools.PasswordGenerator;
+import org.marco.tools.UsernameGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -15,59 +17,75 @@ import java.util.Optional;
 @Service
 public class TraineeService {
     private TraineeDao traineeDao;
-    private TrainerDao trainerDao;
+    private UsernameGenerator usernameGenerator;
     private IdGenerator idGenerator;
     private PasswordGenerator passwordGenerator;
 
+    private static final Logger LOGGER = LogManager.getLogger();
+
     public Trainee createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address){
         long id = idGenerator.nextUserId();
-        StringBuilder username = new StringBuilder(firstName + "." + lastName);
-
-        if(traineeDao.findByUsername(username.toString()).isPresent() || trainerDao.findByUsername(username.toString()).isPresent()){
-            username.append(id);
-        }
-
+        String username = usernameGenerator.generateValidUsername(firstName,lastName);
         Trainee trainee = new Trainee(id,firstName,lastName,username.toString(), passwordGenerator.generatePassword(),dateOfBirth,address);
-        return traineeDao.createTrainee(trainee);
+        Trainee created = traineeDao.createTrainee(trainee);
+        LOGGER.info("Trainee created successfully with id: {}",created.getId());
+        return created;
     }
 
     public Trainee updateTrainee(String username, UpdateTraineeRequest updatedTrainee){
         Optional<Trainee> trainee = traineeDao.findByUsername(username);
         if(trainee.isEmpty()){
-           throw new RuntimeException("That Username doesn't belong to any Trainee");
+            LOGGER.error("updatedTrainee: The username does not exists");
+            throw new RuntimeException();
         }
         Trainee newTrainee = trainee.get();
 
-        if(updatedTrainee.firstName() != null)
+        if(updatedTrainee.firstName() != null){
+            LOGGER.debug("Trainee profile update requested: id= {}, field=firstName",newTrainee.getId());
             newTrainee.setFirstName(updatedTrainee.firstName());
+        }
 
-        if(updatedTrainee.lastName()!= null)
+        if(updatedTrainee.lastName()!= null){
+            LOGGER.debug("Trainee profile update requested: id= {}, field=lastName",newTrainee.getId());
             newTrainee.setLastName(updatedTrainee.lastName());
+        }
 
-        if(updatedTrainee.password()!= null)
+        if(updatedTrainee.password()!= null){
+            LOGGER.debug("Trainee profile update requested: id= {}, field=password",newTrainee.getId());
             newTrainee.setPassword(updatedTrainee.password());
+        }
 
-        if(updatedTrainee.dateOfBirth()!= null)
+        if(updatedTrainee.dateOfBirth()!= null){
+            LOGGER.debug("Trainee profile update requested: id= {}, field=dateOfBirth",newTrainee.getId());
             newTrainee.setDateOfBirth(updatedTrainee.dateOfBirth());
+        }
 
-        if(updatedTrainee.address()!= null)
+        if(updatedTrainee.address()!= null){
+            LOGGER.debug("Trainee profile update requested: id= {}, field=address",newTrainee.getId());
             newTrainee.setAddress(updatedTrainee.address());
+        }
 
-        return traineeDao.updateTrainee(username,newTrainee);
+        Trainee updated = traineeDao.updateTrainee(username,newTrainee);
+        LOGGER.info("Trainee updated correctly with id: {}",updated.getId());
+        return updated;
     }
 
     public void deleteTrainee(String username){
         if(traineeDao.findByUsername(username).isEmpty()){
-            throw new RuntimeException("That Username doesn't belong to any Trainee");
+            LOGGER.error("deleteTrainee: The username does not exists");
+            throw new RuntimeException();
         }
-        traineeDao.deleteTrainee(username);
+        long id = traineeDao.deleteTrainee(username);
+        LOGGER.info("Trainee deleted correctly with id: {}",id);
     }
 
     public Trainee getTrainee(String username){
         Optional<Trainee> query = traineeDao.findByUsername(username);
         if(query.isEmpty()){
-            throw new RuntimeException("That Username doesn't belong to any Trainee");
+            LOGGER.error("getTrainee: The username does not exists");
+            throw new RuntimeException();
         }
+        LOGGER.info("Trainee found with id: {}",query.get().getId());
         return query.get();
     }
 
@@ -77,8 +95,8 @@ public class TraineeService {
     }
 
     @Autowired
-    public void setTrainerDao(TrainerDao trainerDao){
-        this.trainerDao = trainerDao;
+    public void setUsernameGenerator(UsernameGenerator usernameGenerator){
+        this.usernameGenerator = usernameGenerator;
     }
 
     @Autowired

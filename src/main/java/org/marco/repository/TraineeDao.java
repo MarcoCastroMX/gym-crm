@@ -8,5 +8,5 @@ public interface TraineeDao {
     Trainee createTrainee(Trainee trainee);
     Optional<Trainee> findByUsername(String username);
     Trainee updateTrainee(String username, Trainee trainee);
-    void deleteTrainee(String username);
+    long deleteTrainee(String username);
 }

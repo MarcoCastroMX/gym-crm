@@ -1,5 +1,10 @@
 package org.marco.service;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.core.LogEvent;
+import org.marco.model.Trainee;
+import org.marco.model.Trainer;
 import org.marco.tools.IdGenerator;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
@@ -19,21 +24,34 @@ public class TrainingService {
     private TrainerDao trainerDao;
     private TrainingDao trainingDao;
 
+    private static final Logger LOGGER = LogManager.getLogger();
+
     public Training createTraining(String traineeUsername, String trainerUsername, String name, TrainingType type, LocalDate date, int duration){
-        if(traineeDao.findByUsername(traineeUsername).isEmpty() || trainerDao.findByUsername(trainerUsername).isEmpty()){
-            throw new RuntimeException("Trainee and Trainer should exists to be assign in a Training");
+        Optional<Trainee> traineeOptional = traineeDao.findByUsername(traineeUsername);
+        Optional<Trainer> trainerOptional = trainerDao.findByUsername(trainerUsername);
+        if( traineeOptional.isEmpty() || trainerOptional.isEmpty()){
+            if(traineeOptional.isEmpty()){
+                LOGGER.warn("Trainee should exists to be assign in a Training");
+            }
+            if(trainerOptional.isEmpty()){
+                LOGGER.warn("Trainer should exists to be assign in a Training");
+            }
+            throw new RuntimeException();
         }
         long id = idGenerator.nextTrainingId();
-        long traineeId = traineeDao.findByUsername(traineeUsername).get().getId();
-        long trainerId = trainerDao.findByUsername(trainerUsername).get().getId();
+        long traineeId = traineeOptional.get().getId();
+        long trainerId = trainerOptional.get().getId();
 
         Training training = new Training(id,traineeId,trainerId,name,type,date,duration);
-        return trainingDao.createTraining(training);
+        Training created = trainingDao.createTraining(training);
+        LOGGER.info("Training created successfully with id: {}", created.getId());
+        return created;
     }
 
     public Training getTraining(long id){
         Optional<Training> query = trainingDao.findById(id);
         if(query.isEmpty()){
+            LOGGER.error("getTraining method has the next error: The id {} does not exists", id);
             throw new RuntimeException("That id doesn't belong to any Training");
         }
         return query.get();
