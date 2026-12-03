@@ -1,24 +1,42 @@
 package org.marco.model;
 
+import jakarta.persistence.*;
+
 import java.security.SecureRandom;
 import java.util.Random;
 
+@Entity
+@Table(name = "User")
 public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ID")
     private Long id;
+
+    @Column(name = "First Name",nullable = false)
     private String firstName;
+
+    @Column(name = "Last Name", nullable = false)
     private String lastName;
+
+    @Column(name = "Username", nullable = false)
     private String username;
+
+    @Column(name = "Password", nullable = false)
     private String password;
+
+    @Column(name = "IsActive", nullable = false)
     private boolean isActive;
 
-    public User(Long id, String firstName, String lastName, String username, String password) {
-        this.id = id;
+    public User(String firstName, String lastName, String username, String password) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.username = username;
         this.password = password;
         this.isActive = true;
     }
+
+    public User(){}
 
     public Long getId() {
         return id;

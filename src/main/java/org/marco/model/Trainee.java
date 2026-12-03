@@ -1,15 +1,66 @@
 package org.marco.model;
 
-import java.time.LocalDate;
+import jakarta.persistence.*;
 
-public class Trainee extends User{
+import java.time.LocalDate;
+import java.util.List;
+
+@Entity
+@Table(name = "Trainee")
+public class Trainee {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ID")
+    private Long id;
+
+    @Column(name = "Date of Birth")
     private LocalDate dateOfBirth;
+
+    @Column(name = "Address")
     private String address;
 
-    public Trainee(Long id, String firstName, String lastName, String username, String password, LocalDate dateOfBirth, String address) {
-        super(id,firstName, lastName, username, password);
+    @OneToOne
+    @JoinColumn(name = "UserId")
+    private User user;
+
+    @ManyToMany
+    @JoinTable(
+            name = "Trainee Trainer",
+            joinColumns = @JoinColumn(name = "TraineeId"),
+            inverseJoinColumns = @JoinColumn(name = "TrainerId")
+    )
+    private List<Trainer> trainers;
+
+    public Trainee(User user, LocalDate dateOfBirth, String address) {
+        this.user = user;
         this.dateOfBirth = dateOfBirth;
         this.address = address;
+    }
+
+    public Trainee(){}
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    public List<Trainer> getTrainers() {
+        return trainers;
+    }
+
+    public void setTrainers(List<Trainer> trainers) {
+        this.trainers = trainers;
     }
 
     public LocalDate getDateOfBirth() {
