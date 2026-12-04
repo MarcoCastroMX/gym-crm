@@ -2,6 +2,7 @@ package org.marco.model;
 
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -12,30 +13,29 @@ public class Trainer{
     @Column(name = "ID")
     private Long id;
 
-    @ManyToOne
+    @ManyToOne(optional = false)
     @JoinColumn(name = "Specialization", nullable = false)
     private TrainingType specialization;
 
     @ManyToMany(mappedBy = "trainers")
     private List<Trainee> trainees;
 
-    @OneToOne
+    @OneToOne(optional = false)
     @JoinColumn(name = "User Id", nullable = false)
     private User user;
 
     public Trainer(User user, TrainingType specialization) {
         this.user = user;
         this.specialization = specialization;
+        this.trainees = new ArrayList<>();
     }
 
-    public Trainer(){}
+    public Trainer(){
+        this.trainees = new ArrayList<>();
+    }
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public List<Trainee> getTrainees() {

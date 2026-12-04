@@ -74,8 +74,8 @@ class TrainingServiceTest {
         Training sentToDao = captor.getValue();
         assertSame(sentToDao, result);
         assertEquals(30L, sentToDao.getId());
-        assertEquals(10L, sentToDao.getTraineeId());
-        assertEquals(20L, sentToDao.getTrainerId());
+        assertEquals(10L, sentToDao.getTrainee());
+        assertEquals(20L, sentToDao.getTrainer());
         assertEquals("Morning yoga", sentToDao.getName());
         assertSame(type, sentToDao.getType());
         assertEquals(date, sentToDao.getDate());

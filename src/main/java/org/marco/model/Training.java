@@ -1,48 +1,67 @@
 package org.marco.model;
 
+import jakarta.persistence.*;
+
 import java.time.LocalDate;
 
+@Entity
+@Table(name = "Training")
 public class Training {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ID")
     private Long id;
-    private Long traineeId;
-    private Long trainerId;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "Trainee Id", nullable = false)
+    private Trainee trainee;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "Trainer Id",nullable = false)
+    private Trainer trainer;
+
+    @Column(name = "Training Name", nullable = false)
     private String name;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "Training Type Id", nullable = false)
     private TrainingType type;
+
+    @Column(name = "Training Date", nullable = false)
     private LocalDate date;
+
+    @Column(name = "Training Duration",nullable = false, check = @CheckConstraint(constraint = "\"Training Duration\" > 0"))
     private int duration;
 
-    public Training(Long id, Long traineeId, Long trainerId, String name, TrainingType type, LocalDate date, int duration) {
-        this.id = id;
-        this.traineeId = traineeId;
-        this.trainerId = trainerId;
+    public Training(Trainee traineeId, Trainer trainerId, String name, TrainingType type, LocalDate date, int duration) {
+        this.trainee = traineeId;
+        this.trainer = trainerId;
         this.name = name;
         this.type = type;
         this.date = date;
         this.duration = duration;
     }
 
+    public Training(){}
+
     public Long getId() {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public Trainee getTrainee() {
+        return trainee;
     }
 
-    public Long getTraineeId() {
-        return traineeId;
+    public void setTrainee(Trainee trainee) {
+        this.trainee = trainee;
     }
 
-    public void setTraineeId(Long traineeId) {
-        this.traineeId = traineeId;
+    public Trainer getTrainer() {
+        return trainer;
     }
 
-    public Long getTrainerId() {
-        return trainerId;
-    }
-
-    public void setTrainerId(Long trainerId) {
-        this.trainerId = trainerId;
+    public void setTrainer(Trainer trainer) {
+        this.trainer = trainer;
     }
 
     public String getName() {

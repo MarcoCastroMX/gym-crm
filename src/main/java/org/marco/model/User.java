@@ -19,7 +19,7 @@ public class User {
     @Column(name = "Last Name", nullable = false)
     private String lastName;
 
-    @Column(name = "Username", nullable = false)
+    @Column(name = "Username", nullable = false, unique = true)
     private String username;
 
     @Column(name = "Password", nullable = false)
@@ -40,10 +40,6 @@ public class User {
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public String getFirstName() {

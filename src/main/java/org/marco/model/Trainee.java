@@ -3,6 +3,7 @@ package org.marco.model;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -19,15 +20,16 @@ public class Trainee {
     @Column(name = "Address")
     private String address;
 
-    @OneToOne
-    @JoinColumn(name = "UserId")
+    @OneToOne(optional = false)
+    @JoinColumn(name = "UserId", nullable = false)
     private User user;
 
     @ManyToMany
     @JoinTable(
             name = "Trainee Trainer",
             joinColumns = @JoinColumn(name = "TraineeId"),
-            inverseJoinColumns = @JoinColumn(name = "TrainerId")
+            inverseJoinColumns = @JoinColumn(name = "TrainerId"),
+            uniqueConstraints = { @UniqueConstraint(columnNames = {"TraineeId","TrainerId"})}
     )
     private List<Trainer> trainers;
 
@@ -35,16 +37,15 @@ public class Trainee {
         this.user = user;
         this.dateOfBirth = dateOfBirth;
         this.address = address;
+        this.trainers = new ArrayList<>();
     }
 
-    public Trainee(){}
+    public Trainee(){
+        this.trainers = new ArrayList<>();
+    }
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public User getUser() {
