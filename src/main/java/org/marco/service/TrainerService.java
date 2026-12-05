@@ -4,66 +4,80 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.model.Trainee;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
+import org.marco.model.User;
 import org.marco.repository.TrainerDao;
+import org.marco.repository.TrainingTypeDao;
 import org.marco.tools.PasswordGenerator;
 import org.marco.tools.UsernameGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
 
 @Service
 public class TrainerService {
+    private UserService userService;
     private TrainerDao trainerDao;
-    private UsernameGenerator usernameGenerator;
-    private IdGenerator idGenerator;
-    private PasswordGenerator passwordGenerator;
+    private TrainingTypeDao trainingTypeDao;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
+    @Transactional
     public Trainer createTrainer(String firstName, String lastName, TrainingType specialization){
-        long id = idGenerator.nextUserId();
-        String username = usernameGenerator.generateValidUsername(firstName,lastName);
-        Trainer trainer = new Trainer(id,firstName,lastName,username.toString(),passwordGenerator.generatePassword(), specialization);
+        User user = userService.createUser(firstName,lastName);
+        Trainer trainer = new Trainer(user,specialization);
         Trainer created = trainerDao.createTrainer(trainer);
         LOGGER.info("Trainer created successfully with id: {}", created.getId());
         return created;
     }
 
+    @Transactional
     public Trainer updateTrainer(String username, UpdateTrainerRequest updatedTrainer){
-        Optional<Trainer> trainer = trainerDao.findByUsername(username);
-        if(trainer.isEmpty()){
-            LOGGER.warn("Trainer not found during update");
-            throw new EntityNotFoundException("Trainer");
-        }
-        Trainer newTrainer = trainer.get();
+        Trainer trainer = getTrainer(username);
 
         if(updatedTrainer.firstName() != null){
-            LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",newTrainer.getId());
-            newTrainer.setFirstName(updatedTrainer.firstName());
+            LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",trainer.getId());
+            trainer.getUser().setFirstName(updatedTrainer.firstName());
         }
 
         if(updatedTrainer.lastName()!= null){
-            LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",newTrainer.getId());
-            newTrainer.setLastName(updatedTrainer.lastName());
-        }
-
-        if(updatedTrainer.password()!= null){
-            LOGGER.debug("Trainer profile update requested: id= {}, field=password",newTrainer.getId());
-            newTrainer.setPassword(updatedTrainer.password());
+            LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",trainer.getId());
+            trainer.getUser().setLastName(updatedTrainer.lastName());
         }
 
         if(updatedTrainer.specialization()!= null){
-            LOGGER.debug("Trainer profile update requested: id= {}, field=specialization",newTrainer.getId());
-            newTrainer.setSpecialization(updatedTrainer.specialization());
+            LOGGER.debug("Trainer profile update requested: id= {}, field=specialization",trainer.getId());
+            Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(updatedTrainer.specialization().getName());
+            if(trainingType.isEmpty()){
+                throw new RuntimeException("The new specialization does not exist");
+            }
+            trainer.setSpecialization(trainingType.get());
         }
+        LOGGER.info("Trainer updated correctly with id: {}",trainer.getId());
+        return trainer;
+    }
 
-        Trainer updated = trainerDao.updateTrainer(username,newTrainer);
-        LOGGER.info("Trainer updated correctly with id: {}",updated.getId());
-        return updated;
+    @Transactional
+    public Trainer changePassword(String username, String newPassword){
+        if(newPassword == null || newPassword.isEmpty()){
+            LOGGER.warn("Value for new password is not accepted");
+            throw new RuntimeException("Password");
+        }
+        Trainer trainer = getTrainer(username);
+        trainer.getUser().setPassword(newPassword);
+        return trainer;
+    }
+
+    @Transactional
+    public Trainer changeActiveStatus(String username){
+        Trainer trainer = getTrainer(username);
+        trainer.getUser().setActive(!trainer.getUser().isActive());
+        return trainer;
     }
 
     public Trainer getTrainer(String username){
@@ -77,23 +91,15 @@ public class TrainerService {
     }
 
     @Autowired
+    public void setUserService(UserService userService){
+        this.userService = userService;
+    }
+
+    @Autowired
     public void setTrainerDao(TrainerDao trainerDao){
         this.trainerDao = trainerDao;
     }
 
     @Autowired
-    public void setUsernameGenerator(UsernameGenerator usernameGenerator){
-        this.usernameGenerator = usernameGenerator;
-    }
-
-    @Autowired
-    public void setIdGenerator(IdGenerator idGenerator){
-        this.idGenerator = idGenerator;
-    }
-
-    @Autowired
-    public void setPasswordGenerator(PasswordGenerator passwordGenerator){
-        this.passwordGenerator = passwordGenerator;
-    }
-
+    public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao){this.trainingTypeDao = trainingTypeDao;}
 }

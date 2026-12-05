@@ -17,7 +17,8 @@ public class JpaTrainerDao implements TrainerDao{
 
     @Override
     public Trainer createTrainer(Trainer trainer) {
-        return null;
+        em.persist(trainer);
+        return trainer;
     }
 
     @Override
@@ -27,11 +28,6 @@ public class JpaTrainerDao implements TrainerDao{
                 .getResultList()
                 .stream()
                 .findFirst();
-    }
-
-    @Override
-    public Trainer updateTrainer(String username, Trainer trainer) {
-        return null;
     }
 
     @Override
