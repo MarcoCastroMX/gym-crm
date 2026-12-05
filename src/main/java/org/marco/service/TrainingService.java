@@ -2,11 +2,9 @@ package org.marco.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.logging.log4j.core.LogEvent;
 import org.marco.model.Trainee;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
-import org.marco.tools.IdGenerator;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
 import org.marco.repository.TraineeDao;

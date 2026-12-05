@@ -11,7 +11,6 @@ import org.marco.model.TrainingType;
 import org.marco.repository.TraineeDao;
 import org.marco.repository.TrainerDao;
 import org.marco.repository.TrainingDao;
-import org.marco.tools.IdGenerator;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;

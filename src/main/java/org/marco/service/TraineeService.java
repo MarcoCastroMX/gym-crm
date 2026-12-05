@@ -2,58 +2,51 @@ package org.marco.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.marco.tools.IdGenerator;
 import org.marco.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
+import org.marco.model.Trainer;
+import org.marco.model.User;
 import org.marco.repository.TraineeDao;
-import org.marco.tools.PasswordGenerator;
-import org.marco.tools.UsernameGenerator;
+import org.marco.repository.TrainerDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Service
 public class TraineeService {
+    private UserService userService;
     private TraineeDao traineeDao;
-    private UsernameGenerator usernameGenerator;
-    private IdGenerator idGenerator;
-    private PasswordGenerator passwordGenerator;
+    private TrainerDao trainerDao;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
+    @Transactional
     public Trainee createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address){
-        long id = idGenerator.nextUserId();
-        String username = usernameGenerator.generateValidUsername(firstName,lastName);
-        Trainee trainee = new Trainee(id,firstName,lastName, username, passwordGenerator.generatePassword(),dateOfBirth,address);
+        User user = userService.createUser(firstName,lastName);
+        Trainee trainee = new Trainee(user,dateOfBirth,address);
         Trainee created = traineeDao.createTrainee(trainee);
         LOGGER.info("Trainee created successfully with id: {}",created.getId());
         return created;
     }
 
+    @Transactional
     public Trainee updateTrainee(String username, UpdateTraineeRequest updatedTrainee){
-        Optional<Trainee> trainee = traineeDao.findByUsername(username);
-        if(trainee.isEmpty()){
-            LOGGER.warn("Trainee not found during update");
-            throw new EntityNotFoundException("Trainee");
-        }
-        Trainee newTrainee = trainee.get();
+        Trainee newTrainee = getTrainee(username);
 
         if(updatedTrainee.firstName() != null){
             LOGGER.debug("Trainee profile update requested: id= {}, field=firstName",newTrainee.getId());
-            newTrainee.setFirstName(updatedTrainee.firstName());
+            newTrainee.getUser().setFirstName(updatedTrainee.firstName());
         }
 
         if(updatedTrainee.lastName()!= null){
             LOGGER.debug("Trainee profile update requested: id= {}, field=lastName",newTrainee.getId());
-            newTrainee.setLastName(updatedTrainee.lastName());
-        }
-
-        if(updatedTrainee.password()!= null){
-            LOGGER.debug("Trainee profile update requested: id= {}, field=password",newTrainee.getId());
-            newTrainee.setPassword(updatedTrainee.password());
+            newTrainee.getUser().setLastName(updatedTrainee.lastName());
         }
 
         if(updatedTrainee.dateOfBirth()!= null){
@@ -66,20 +59,36 @@ public class TraineeService {
             newTrainee.setAddress(updatedTrainee.address());
         }
 
-        Trainee updated = traineeDao.updateTrainee(username,newTrainee);
-        LOGGER.info("Trainee updated correctly with id: {}",updated.getId());
-        return updated;
+        LOGGER.info("Trainee updated correctly with id: {}", newTrainee.getId());
+        return newTrainee;
     }
 
-    public void deleteTrainee(String username){
-        if(traineeDao.findByUsername(username).isEmpty()){
-            LOGGER.warn("Trainee not found during deletion");
-            throw new EntityNotFoundException("Trainee");
+    @Transactional
+    public Trainee changePassword(String username, String newPassword){
+        if(newPassword == null || newPassword.isEmpty()){
+            LOGGER.warn("Value for new password is not accepted");
+            throw new RuntimeException("Password");
         }
-        long id = traineeDao.deleteTrainee(username);
+        Trainee trainee = getTrainee(username);
+        trainee.getUser().setPassword(newPassword);
+        return trainee;
+    }
+
+    @Transactional
+    public Trainee changeActiveStatus(String username){
+        Trainee trainee = getTrainee(username);
+        trainee.getUser().setActive(!trainee.getUser().isActive());
+        return trainee;
+    }
+
+    @Transactional
+    public void deleteTrainee(String username){
+        Trainee trainee = getTrainee(username);
+        long id = traineeDao.deleteTrainee(trainee);
         LOGGER.info("Trainee deleted correctly with id: {}",id);
     }
 
+    @Transactional(readOnly = true)
     public Trainee getTrainee(String username){
         Optional<Trainee> query = traineeDao.findByUsername(username);
         if(query.isEmpty()){
@@ -90,24 +99,47 @@ public class TraineeService {
         return query.get();
     }
 
+    public List<Trainer> getFreeTrainers(String username){
+        Trainee trainee = getTrainee(username);
+        List<Trainer> freeTrainers = trainerDao.getFreeTrainers(trainee);
+        return freeTrainers;
+    }
+
+    @Transactional
+    public List<Trainer> updateTrainersList(String username, List<Trainer> newTrainers){
+        if(newTrainers == null){
+            throw new RuntimeException("The trainers list can not be null");
+        }
+        Trainee trainee = getTrainee(username);
+        List<Trainer> trainers = new ArrayList<>();
+        if(!newTrainers.isEmpty()){
+            for(Trainer t :newTrainers){
+                Optional<Trainer> trainer = trainerDao.findByUsername(t.getUser().getUsername());
+                if(trainer.isEmpty()){
+                    throw new RuntimeException("The trainer " + t.getUser().getUsername() + " does not exist in db");
+                }
+                if(!trainers.contains(trainer.get())){
+                    trainers.add(trainer.get());
+                }
+            }
+        }
+        trainee.setTrainers(trainers);
+        return trainers;
+    }
+
+    @Autowired
+    public void setUserService(UserService userService){
+        this.userService = userService;
+    }
+
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao){
         this.traineeDao = traineeDao;
     }
 
     @Autowired
-    public void setUsernameGenerator(UsernameGenerator usernameGenerator){
-        this.usernameGenerator = usernameGenerator;
-    }
-
-    @Autowired
-    public void setIdGenerator(IdGenerator idGenerator){
-        this.idGenerator = idGenerator;
-    }
-
-    @Autowired
-    public void setPasswordGenerator(PasswordGenerator passwordGenerator){
-        this.passwordGenerator = passwordGenerator;
+    public void setTrainerDao(TrainerDao trainerDao){
+        this.trainerDao = trainerDao;
     }
 }
 

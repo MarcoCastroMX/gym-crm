@@ -8,7 +8,6 @@ import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
 import org.marco.repository.TrainerDao;
-import org.marco.tools.IdGenerator;
 import org.marco.tools.PasswordGenerator;
 import org.marco.tools.UsernameGenerator;
 import org.mockito.ArgumentCaptor;

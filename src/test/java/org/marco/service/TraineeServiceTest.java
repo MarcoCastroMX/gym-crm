@@ -7,7 +7,6 @@ import org.marco.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
 import org.marco.repository.TraineeDao;
-import org.marco.tools.IdGenerator;
 import org.marco.tools.PasswordGenerator;
 import org.marco.tools.UsernameGenerator;
 import org.mockito.ArgumentCaptor;

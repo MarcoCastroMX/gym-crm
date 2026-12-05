@@ -20,7 +20,7 @@ public class Trainee {
     @Column(name = "Address")
     private String address;
 
-    @OneToOne(optional = false)
+    @OneToOne(optional = false, cascade = CascadeType.REMOVE)
     @JoinColumn(name = "UserId", nullable = false)
     private User user;
 
@@ -32,6 +32,9 @@ public class Trainee {
             uniqueConstraints = { @UniqueConstraint(columnNames = {"TraineeId","TrainerId"})}
     )
     private List<Trainer> trainers;
+
+    @OneToMany(mappedBy = "trainee", cascade = CascadeType.REMOVE)
+    private List<Training> trainings;
 
     public Trainee(User user, LocalDate dateOfBirth, String address) {
         this.user = user;
