@@ -12,6 +12,7 @@ import org.marco.service.TrainingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 
 @Component
@@ -28,11 +29,12 @@ public class GymFacade {
     }
 
     public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address){
-        String[] array = dateOfBirth.split("-");
-        int year = Integer.parseInt(array[0]);
-        int month = Integer.parseInt(array[1]);
-        int day = Integer.parseInt(array[2]);
-        return traineeService.createTrainee(firstName,lastName,LocalDate.of(year,month,day),address);
+        try {
+            LocalDate date = LocalDate.parse(dateOfBirth);
+            return traineeService.createTrainee(firstName,lastName,date,address);
+        } catch (DateTimeException e){
+            throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+        }
     }
 
     public Trainee updateTrainee(String username, UpdateTraineeRequest newTrainee){

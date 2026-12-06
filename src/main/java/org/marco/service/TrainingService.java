@@ -7,41 +7,34 @@ import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
-import org.marco.repository.TraineeDao;
-import org.marco.repository.TrainerDao;
 import org.marco.repository.TrainingDao;
+import org.marco.repository.TrainingTypeDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Service
 public class TrainingService {
-    private IdGenerator idGenerator;
-    private TraineeDao traineeDao;
-    private TrainerDao trainerDao;
+    private TraineeService traineeService;
+    private TrainerService trainerService;
     private TrainingDao trainingDao;
+    private TrainingTypeDao trainingTypeDao;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
-    public Training createTraining(String traineeUsername, String trainerUsername, String name, TrainingType type, LocalDate date, int duration){
-        Optional<Trainee> traineeOptional = traineeDao.findByUsername(traineeUsername);
-        Optional<Trainer> trainerOptional = trainerDao.findByUsername(trainerUsername);
-        if( traineeOptional.isEmpty() || trainerOptional.isEmpty()){
-            if(traineeOptional.isEmpty()){
-                LOGGER.warn("Trainee should exists to be assign in a Training");
-            }
-            if(trainerOptional.isEmpty()){
-                LOGGER.warn("Trainer should exists to be assign in a Training");
-            }
-            throw new EntityNotFoundException(traineeOptional.isEmpty() ? "Trainee" : "Trainer");
+    @Transactional
+    public Training createTraining(String traineeUsername, String trainerUsername, String name, String type, LocalDate date, int duration){
+        Trainee trainee = traineeService.getTrainee(traineeUsername);
+        Trainer trainer = trainerService.getTrainer(trainerUsername);
+        Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(type);
+        if(trainingType.isEmpty()){
+            throw new EntityNotFoundException("This type: " + type + " does not exist");
         }
-        long id = idGenerator.nextTrainingId();
-        long traineeId = traineeOptional.get().getId();
-        long trainerId = trainerOptional.get().getId();
-
-        Training training = new Training(id,traineeId,trainerId,name,type,date,duration);
+        Training training = new Training(trainee,trainer,name,trainingType.get(),date,duration);
         Training created = trainingDao.createTraining(training);
         LOGGER.info("Training created successfully with id: {}", created.getId());
         return created;
@@ -56,23 +49,52 @@ public class TrainingService {
         return query.get();
     }
 
-    @Autowired
-    public void setIdGenerator(IdGenerator idGenerator){
-        this.idGenerator = idGenerator;
+    public List<Training> getTraineesTrainingList(String username, LocalDate from, LocalDate to, String trainerName, String trainingType){
+        Trainee trainee = traineeService.getTrainee(username);
+        TrainingType type = null;
+        if(from != null && to != null){
+            if(from.isAfter(to)){
+                throw new RuntimeException("The \"from\" date is after the \"to\" date.\n");
+            }
+        }
+        if(trainingType != null){
+            Optional<TrainingType> optionalTrainingType = trainingTypeDao.findTrainingTypeByName(trainingType);
+            if(optionalTrainingType.isPresent()){
+                type = optionalTrainingType.get();
+            }else{
+                throw new RuntimeException("The desired Training Type does not exist");
+            }
+        }
+        return trainingDao.findAllTrainingsFromTraineeByCriteria(trainee,from,to,trainerName,type);
+    }
+    public List<Training> getTrainersTrainingList(String username, LocalDate from, LocalDate to, String traineeName){
+        Trainer trainer = trainerService.getTrainer(username);
+        if(from != null && to != null){
+            if(from.isAfter(to)){
+                throw new RuntimeException("The \"from\" date is after the \"to\" date.\n");
+            }
+        }
+
+        return trainingDao.findAllTrainingsFromTrainersByCriteria(trainer,from,to,traineeName);
     }
 
     @Autowired
-    public void setTraineeDao(TraineeDao traineeDao){
-        this.traineeDao = traineeDao;
+    public void setTraineeService(TraineeService traineeService){
+        this.traineeService = traineeService;
     }
 
     @Autowired
-    public void setTrainerDao(TrainerDao trainerDao){
-        this.trainerDao = trainerDao;
+    public void setTrainerService(TrainerService trainerService){
+        this.trainerService = trainerService;
     }
 
     @Autowired
     public void setTrainingDao(TrainingDao trainingDao){
         this.trainingDao = trainingDao;
+    }
+
+    @Autowired
+    public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao){
+        this.trainingTypeDao = trainingTypeDao;
     }
 }

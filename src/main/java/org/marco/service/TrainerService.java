@@ -28,9 +28,13 @@ public class TrainerService {
     private static final Logger LOGGER = LogManager.getLogger();
 
     @Transactional
-    public Trainer createTrainer(String firstName, String lastName, TrainingType specialization){
+    public Trainer createTrainer(String firstName, String lastName, String specialization){
         User user = userService.createUser(firstName,lastName);
-        Trainer trainer = new Trainer(user,specialization);
+        Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(specialization);
+        if(trainingType.isEmpty()){
+            throw new EntityNotFoundException("This specialization: " + specialization + " does not exist");
+        }
+        Trainer trainer = new Trainer(user,trainingType.get());
         Trainer created = trainerDao.createTrainer(trainer);
         LOGGER.info("Trainer created successfully with id: {}", created.getId());
         return created;

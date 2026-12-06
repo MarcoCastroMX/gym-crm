@@ -33,9 +33,9 @@ public class Training {
     @Column(name = "Training Duration",nullable = false, check = @CheckConstraint(constraint = "\"Training Duration\" > 0"))
     private int duration;
 
-    public Training(Trainee traineeId, Trainer trainerId, String name, TrainingType type, LocalDate date, int duration) {
-        this.trainee = traineeId;
-        this.trainer = trainerId;
+    public Training(Trainee trainee, Trainer trainer, String name, TrainingType type, LocalDate date, int duration) {
+        this.trainee = trainee;
+        this.trainer = trainer;
         this.name = name;
         this.type = type;
         this.date = date;
