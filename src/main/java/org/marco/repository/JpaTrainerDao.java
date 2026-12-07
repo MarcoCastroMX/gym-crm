@@ -31,11 +31,8 @@ public class JpaTrainerDao implements TrainerDao{
     }
 
     @Override
-    public List<Trainer> getFreeTrainers(Trainee t) {
-        return em.createQuery("SELECT trainer FROM Trainer trainer WHERE NOT EXISTS (SELECT trainee FROM Trainee trainee WHERE trainee = :t AND trainee MEMBER OF trainer.trainees)", Trainer.class)
-                .setParameter("t",t)
-                .getResultList()
-                .stream()
-                .toList();
+    public List<Trainer> getAllActiveTrainers() {
+        return em.createQuery("SELECT trainer FROM Trainer trainer WHERE trainer.user.isActive = true", Trainer.class)
+                .getResultList();
     }
 }

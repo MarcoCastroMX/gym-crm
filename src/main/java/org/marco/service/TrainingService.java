@@ -34,6 +34,12 @@ public class TrainingService {
         if(trainingType.isEmpty()){
             throw new EntityNotFoundException("This type: " + type + " does not exist");
         }
+        if(date == null){
+            throw new RuntimeException("Date is required");
+        }
+        if(duration <= 0 ){
+            throw new RuntimeException("Duration should be greater than 0");
+        }
         Training training = new Training(trainee,trainer,name,trainingType.get(),date,duration);
         Training created = trainingDao.createTraining(training);
         LOGGER.info("Training created successfully with id: {}", created.getId());

@@ -1,5 +1,6 @@
 package org.marco;
 
+import org.marco.auth.AuthenticationService;
 import org.marco.dto.UpdateTraineeRequest;
 import org.marco.dto.UpdateTrainerRequest;
 import org.marco.model.Trainee;
@@ -14,62 +15,186 @@ import org.springframework.stereotype.Component;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.List;
 
 @Component
 public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private final AuthenticationService auth;
 
     @Autowired
-    public GymFacade(TraineeService traineeService, TrainerService trainerService, TrainingService trainingService){
+    public GymFacade(TraineeService traineeService, TrainerService trainerService, TrainingService trainingService, AuthenticationService auth){
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
+        this.auth = auth;
     }
 
     public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address){
-        try {
-            LocalDate date = LocalDate.parse(dateOfBirth);
-            return traineeService.createTrainee(firstName,lastName,date,address);
-        } catch (DateTimeException e){
-            throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+        if(dateOfBirth != null){
+            try {
+                LocalDate date = LocalDate.parse(dateOfBirth);
+                return traineeService.createTrainee(firstName,lastName,date,address);
+            } catch (DateTimeException e){
+                throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+            }
         }
+        return traineeService.createTrainee(firstName,lastName,null,address);
     }
 
-    public Trainee updateTrainee(String username, UpdateTraineeRequest newTrainee){
-        return traineeService.updateTrainee(username,newTrainee);
+    public Trainee updateTrainee(String username, String password,String usernameToUpdate, UpdateTraineeRequest newTrainee){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.updateTrainee(usernameToUpdate,newTrainee);
     }
 
-    public void deleteTrainee(String username){
-        traineeService.deleteTrainee(username);
+    public Trainee changePasswordOfTrainee(String username, String password, String usernameToChange, String newPassword){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.changePassword(usernameToChange,newPassword);
     }
 
-    public Trainee getTrainee(String username){
-        return traineeService.getTrainee(username);
+    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.changeActiveStatus(usernameToChange);
+    }
+
+    public void deleteTrainee(String username, String password, String usernameToDelete){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        traineeService.deleteTrainee(usernameToDelete);
+    }
+
+    public Trainee getTrainee(String username, String password, String usernameToSearch){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.getTrainee(usernameToSearch);
+    }
+
+    public List<Training> getTraineesTrainingList(String username, String password,String trainee, String from, String to, String trainerName, String trainingType){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        if(trainee == null){
+            throw new RuntimeException("Trainee username is required");
+        }
+        LocalDate fromDate = null;
+        if(from != null){
+            try {
+                fromDate = LocalDate.parse(from);
+            } catch (DateTimeException e){
+                throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+            }
+        }
+        LocalDate toDate = null;
+        if(to != null){
+            try {
+                toDate = LocalDate.parse(to);
+            } catch (DateTimeException e){
+                throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+            }
+        }
+        return trainingService.getTraineesTrainingList(trainee,fromDate,toDate,trainerName,trainingType);
     }
 
     public Trainer createTrainer(String firstName, String lastName, String specialization){
-        return trainerService.createTrainer(firstName,lastName,new TrainingType(specialization));
+        return trainerService.createTrainer(firstName,lastName,specialization);
     }
 
-    public Trainer updateTrainer(String username, UpdateTrainerRequest updatedTrainer){
-        return trainerService.updateTrainer(username,updatedTrainer);
+    public Trainer updateTrainer(String username, String password, String usernameToUpdate, UpdateTrainerRequest updatedTrainer){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return trainerService.updateTrainer(usernameToUpdate,updatedTrainer);
     }
 
-    public Trainer getTrainer(String username){
-        return trainerService.getTrainer(username);
+    public Trainer changePasswordOfTrainer(String username, String password, String usernameToChange, String newPassword){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return trainerService.changePassword(usernameToChange,newPassword);
     }
 
-    public Training createTraining(String traineeUsername, String trainerUsername, String name, String type, String date, int duration){
-        String[] array = date.split("-");
-        int year = Integer.parseInt(array[0]);
-        int month = Integer.parseInt(array[1]);
-        int day = Integer.parseInt(array[2]);
-        return trainingService.createTraining(traineeUsername,trainerUsername,name,new TrainingType(type),LocalDate.of(year,month,day),duration);
+    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return trainerService.changeActiveStatus(usernameToChange);
     }
 
-    public Training getTraining(long id){
+    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.getAvailableTrainers(traineeUsername);
+    }
+
+    public List<Trainer> updateTrainersList(String username, String password,String traineeUsername, List<Trainer> updatedTrainerList){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return traineeService.updateTrainersList(traineeUsername,updatedTrainerList);
+    }
+
+    public Trainer getTrainer(String username, String password,String usernameToSearch){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        return trainerService.getTrainer(usernameToSearch);
+    }
+
+    public List<Training> getTrainersTrainingList(String username, String password,String trainer, String from, String to, String traineeName){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        if(trainer == null){
+            throw new RuntimeException("Trainer username is required");
+        }
+        LocalDate fromDate = null;
+        if(from != null){
+            try {
+                fromDate = LocalDate.parse(from);
+            } catch (DateTimeException e){
+                throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+            }
+        }
+        LocalDate toDate = null;
+        if(to != null){
+            try {
+                toDate = LocalDate.parse(to);
+            } catch (DateTimeException e){
+                throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+            }
+        }
+        return trainingService.getTrainersTrainingList(trainer,fromDate,toDate,traineeName);
+    }
+
+    public Training createTraining(String username, String password, String traineeUsername, String trainerUsername, String name, String type, String date, int duration){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
+        LocalDate localDate = null;
+        try {
+            localDate = LocalDate.parse(date);
+        } catch (DateTimeException e){
+            throw new RuntimeException("Date format is not valid use YYYY-MM-DD");
+        }
+
+        return trainingService.createTraining(traineeUsername,trainerUsername,name,type,localDate,duration);
+    }
+
+    public Training getTraining(String username, String password, long id){
+        if(!auth.authorize(username,password)){
+            throw new RuntimeException("Invalid Credentials");
+        }
         return trainingService.getTraining(id);
     }
 }

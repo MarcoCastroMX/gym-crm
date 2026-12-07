@@ -1,0 +1,36 @@
+package org.marco.repository;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.marco.model.Trainee;
+import org.marco.model.Trainee2Trainer;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public class JpaTrainee2TrainerDao implements Trainee2TrainerDao {
+
+    @PersistenceContext
+    private EntityManager em;
+
+    @Override
+    public Trainee2Trainer createTrainee2Trainer(Trainee2Trainer trainee2Trainer) {
+        em.persist(trainee2Trainer);
+        return trainee2Trainer;
+    }
+
+    @Override
+    public List<Trainee2Trainer> findAllRelationshipsFromTrainee(Trainee trainee) {
+        return em.createQuery("SELECT t FROM Trainee2Trainer t WHERE t.trainee = :trainee",Trainee2Trainer.class)
+                .setParameter("trainee",trainee)
+                .getResultList();
+    }
+
+    @Override
+    public long deleteTrainee2Trainer(Trainee2Trainer trainee2Trainer) {
+        long id = trainee2Trainer.getId();
+        em.remove(trainee2Trainer);
+        return id;
+    }
+}

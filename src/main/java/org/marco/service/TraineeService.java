@@ -5,8 +5,10 @@ import org.apache.logging.log4j.Logger;
 import org.marco.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
+import org.marco.model.Trainee2Trainer;
 import org.marco.model.Trainer;
 import org.marco.model.User;
+import org.marco.repository.Trainee2TrainerDao;
 import org.marco.repository.TraineeDao;
 import org.marco.repository.TrainerDao;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,7 @@ public class TraineeService {
     private UserService userService;
     private TraineeDao traineeDao;
     private TrainerDao trainerDao;
+    private Trainee2TrainerDao trainee2TrainerDao;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -84,6 +87,10 @@ public class TraineeService {
     @Transactional
     public void deleteTrainee(String username){
         Trainee trainee = getTrainee(username);
+        List<Trainee2Trainer> relations = trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
+        for(Trainee2Trainer relation :relations){
+            trainee2TrainerDao.deleteTrainee2Trainer(relation);
+        }
         long id = traineeDao.deleteTrainee(trainee);
         LOGGER.info("Trainee deleted correctly with id: {}",id);
     }
@@ -99,9 +106,16 @@ public class TraineeService {
         return query.get();
     }
 
-    public List<Trainer> getFreeTrainers(String username){
+    public List<Trainer> getAvailableTrainers(String username){
         Trainee trainee = getTrainee(username);
-        List<Trainer> freeTrainers = trainerDao.getFreeTrainers(trainee);
+        List<Trainer> freeTrainers = trainerDao.getAllActiveTrainers();
+        List<Trainee2Trainer> relations = trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
+
+        for(Trainee2Trainer relation : relations){
+            freeTrainers.removeIf(trainer -> {
+                return trainer.getId().equals(relation.getTrainer().getId());
+            });
+        }
         return freeTrainers;
     }
 
@@ -123,8 +137,21 @@ public class TraineeService {
                 }
             }
         }
-        trainee.setTrainers(trainers);
-        return trainers;
+        List<Trainer> trainerList = new ArrayList<>(trainers);
+        List<Trainee2Trainer> relations = trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
+        for(Trainee2Trainer relation : relations){
+            if(!trainers.contains(relation.getTrainer())){
+                trainee2TrainerDao.deleteTrainee2Trainer(relation);
+            }else{
+                trainers.remove(relation.getTrainer());
+            }
+        }
+        for(Trainer trainer: trainers){
+            Trainee2Trainer trainee2Trainer = new Trainee2Trainer(trainee,trainer);
+            trainee2TrainerDao.createTrainee2Trainer(trainee2Trainer);
+        }
+
+        return trainerList;
     }
 
     @Autowired
@@ -140,6 +167,11 @@ public class TraineeService {
     @Autowired
     public void setTrainerDao(TrainerDao trainerDao){
         this.trainerDao = trainerDao;
+    }
+
+    @Autowired
+    public void setTrainee2TrainerDao(Trainee2TrainerDao trainee2TrainerDao){
+        this.trainee2TrainerDao =trainee2TrainerDao;
     }
 }
 
