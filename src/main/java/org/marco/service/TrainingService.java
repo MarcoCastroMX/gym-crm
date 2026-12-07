@@ -32,13 +32,12 @@ public class TrainingService {
         Trainer trainer = trainerService.getTrainer(trainerUsername);
         Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(type);
         if(trainingType.isEmpty()){
+            LOGGER.warn("Training creation rejected because training type is unknown");
             throw new EntityNotFoundException("This type: " + type + " does not exist");
         }
-        if(date == null){
-            throw new RuntimeException("Date is required");
-        }
         if(duration <= 0 ){
-            throw new RuntimeException("Duration should be greater than 0");
+            LOGGER.warn("Training creation rejected because duration must be positive");
+            throw new IllegalArgumentException("Duration should be greater than 0");
         }
         Training training = new Training(trainee,trainer,name,trainingType.get(),date,duration);
         Training created = trainingDao.createTraining(training);
@@ -52,6 +51,7 @@ public class TrainingService {
             LOGGER.warn("Training not found: id={}", id);
             throw new EntityNotFoundException("Training");
         }
+        LOGGER.debug("Training found with id: {}", id);
         return query.get();
     }
 
@@ -60,7 +60,7 @@ public class TrainingService {
         TrainingType type = null;
         if(from != null && to != null){
             if(from.isAfter(to)){
-                throw new RuntimeException("The \"from\" date is after the \"to\" date.\n");
+                throw new IllegalArgumentException("The from date must not be after the to date");
             }
         }
         if(trainingType != null){
@@ -68,20 +68,24 @@ public class TrainingService {
             if(optionalTrainingType.isPresent()){
                 type = optionalTrainingType.get();
             }else{
-                throw new RuntimeException("The desired Training Type does not exist");
+                throw new EntityNotFoundException("Training type " + trainingType);
             }
         }
-        return trainingDao.findAllTrainingsFromTraineeByCriteria(trainee,from,to,trainerName,type);
+        List<Training> results = trainingDao.findAllTrainingsFromTraineeByCriteria(trainee,from,to,trainerName,type);
+        LOGGER.debug("Trainee training search completed: traineeId={}, results={}, from={}, to={}, trainerFilter={}, typeFilter={}", trainee.getId(), results.size(), from, to, trainerName != null, type != null);
+        return results;
     }
     public List<Training> getTrainersTrainingList(String username, LocalDate from, LocalDate to, String traineeName){
         Trainer trainer = trainerService.getTrainer(username);
         if(from != null && to != null){
             if(from.isAfter(to)){
-                throw new RuntimeException("The \"from\" date is after the \"to\" date.\n");
+                throw new IllegalArgumentException("The from date must not be after the to date");
             }
         }
 
-        return trainingDao.findAllTrainingsFromTrainersByCriteria(trainer,from,to,traineeName);
+        List<Training> results = trainingDao.findAllTrainingsFromTrainersByCriteria(trainer,from,to,traineeName);
+        LOGGER.debug("Trainer training search completed: trainerId={}, results={}, from={}, to={}, traineeFilter={}", trainer.getId(), results.size(), from, to, traineeName != null);
+        return results;
     }
 
     @Autowired

@@ -23,6 +23,7 @@ public class UserService {
 
         User user = new User(firstName,lastName,username,password);
         userDao.save(user);
+        LOGGER.info("User created successfully with id: {}", user.getId());
         return user;
     }
 

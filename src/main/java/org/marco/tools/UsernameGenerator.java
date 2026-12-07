@@ -21,7 +21,7 @@ public class UsernameGenerator {
             if(traineeDao.findByUsername(temporalUsername.toString()).isEmpty() && trainerDao.findByUsername(temporalUsername.toString()).isEmpty()){
                 return temporalUsername.toString();
             }
-            LOGGER.debug("Username already exists, trying another suffix");
+            LOGGER.debug("Username collision; generation attempt {}", suffix);
             temporalUsername = new StringBuilder(username);
             temporalUsername.append(suffix);
             suffix++;

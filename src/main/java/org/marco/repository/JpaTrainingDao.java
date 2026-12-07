@@ -37,7 +37,7 @@ public class JpaTrainingDao implements TrainingDao{
     @Override
     public List<Training> findAllTrainingsFromTraineeByCriteria(Trainee trainee, LocalDate from, LocalDate to, String trainerName, TrainingType type) {
         if(trainee == null){
-            throw new RuntimeException("The trainee does not exist");
+            throw new IllegalArgumentException("Trainee is required");
         }
         CriteriaBuilder criteriaBuilder = em.getCriteriaBuilder();
         CriteriaQuery<Training> criteriaQuery = criteriaBuilder.createQuery(Training.class);
@@ -76,7 +76,7 @@ public class JpaTrainingDao implements TrainingDao{
     @Override
     public List<Training> findAllTrainingsFromTrainersByCriteria(Trainer trainer, LocalDate from, LocalDate to, String traineeName) {
         if(trainer == null){
-            throw new RuntimeException("The trainer does not exist");
+            throw new IllegalArgumentException("Trainer is required");
         }
         CriteriaBuilder criteriaBuilder = em.getCriteriaBuilder();
         CriteriaQuery<Training> criteriaQuery = criteriaBuilder.createQuery(Training.class);

@@ -45,23 +45,21 @@ public class TrainerService {
         Trainer trainer = getTrainer(username);
 
         if(updatedTrainer.firstName() != null){
+            if(updatedTrainer.firstName().isBlank()){
+                throw new IllegalArgumentException("First name must not be blank");
+            }
             LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",trainer.getId());
             trainer.getUser().setFirstName(updatedTrainer.firstName());
         }
 
         if(updatedTrainer.lastName()!= null){
+            if(updatedTrainer.lastName().isBlank()){
+                throw new IllegalArgumentException("Last name must not be blank");
+            }
             LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",trainer.getId());
             trainer.getUser().setLastName(updatedTrainer.lastName());
         }
 
-        if(updatedTrainer.specialization()!= null){
-            LOGGER.debug("Trainer profile update requested: id= {}, field=specialization",trainer.getId());
-            Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(updatedTrainer.specialization().getName());
-            if(trainingType.isEmpty()){
-                throw new RuntimeException("The new specialization does not exist");
-            }
-            trainer.setSpecialization(trainingType.get());
-        }
         LOGGER.info("Trainer updated correctly with id: {}",trainer.getId());
         return trainer;
     }
@@ -70,10 +68,11 @@ public class TrainerService {
     public Trainer changePassword(String username, String newPassword){
         if(newPassword == null || newPassword.isEmpty()){
             LOGGER.warn("Value for new password is not accepted");
-            throw new RuntimeException("Password");
+            throw new IllegalArgumentException("Password must not be empty");
         }
         Trainer trainer = getTrainer(username);
         trainer.getUser().setPassword(newPassword);
+        LOGGER.info("Trainer password changed for id: {}", trainer.getId());
         return trainer;
     }
 
@@ -81,6 +80,7 @@ public class TrainerService {
     public Trainer changeActiveStatus(String username){
         Trainer trainer = getTrainer(username);
         trainer.getUser().setActive(!trainer.getUser().isActive());
+        LOGGER.info("Trainer active status toggled for id: {}; active={}", trainer.getId(), trainer.getUser().isActive());
         return trainer;
     }
 
@@ -90,7 +90,7 @@ public class TrainerService {
             LOGGER.warn("Trainer not found during lookup");
             throw new EntityNotFoundException("Trainer");
         }
-        LOGGER.info("Trainer found with id: {}",query.get().getId());
+        LOGGER.debug("Trainer found with id: {}",query.get().getId());
         return query.get();
     }
 
