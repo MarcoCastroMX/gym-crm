@@ -43,7 +43,7 @@ public class TestPersistenceJPAConfig {
     public DataSource dataSource(){
         DataSource dataSource = new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.H2)
-                .setName("gym_crm_test")
+                .setName("gym_crm_test;DATABASE_TO_UPPER=FALSE")
                 .build();
         return dataSource;
     }
