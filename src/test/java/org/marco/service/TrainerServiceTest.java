@@ -1,89 +1,99 @@
 package org.marco.service;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.TrainingType;
+import org.marco.model.User;
 import org.marco.repository.TrainerDao;
-import org.marco.tools.PasswordGenerator;
-import org.marco.tools.UsernameGenerator;
+import org.marco.repository.TrainingTypeDao;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TrainerServiceTest {
 
+    private static final String USERNAME = "Ana.Lopez";
+    private static final String PASSWORD = "TestPass01";
+
     @Mock
     private TrainerDao trainerDao;
-
     @Mock
-    private UsernameGenerator usernameGenerator;
-
+    private UserService userService;
     @Mock
-    private IdGenerator idGenerator;
-
-    @Mock
-    private PasswordGenerator passwordGenerator;
-
+    private TrainingTypeDao trainingTypeDao;
     @InjectMocks
     private TrainerService trainerService;
 
     @Test
     void createTrainer_createsAndReturnsTrainer() {
         //Arrange
-        TrainingType specialization = new TrainingType("Fitness");
-        when(idGenerator.nextUserId()).thenReturn(1L);
-        when(usernameGenerator.generateValidUsername("Ana", "Lopez"))
-                .thenReturn("Ana.Lopez");
-        when(passwordGenerator.generatePassword()).thenReturn("secret123");
-        when(trainerDao.createTrainer(any(Trainer.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        User user = new User("Ana", "Lopez", USERNAME, PASSWORD);
+        TrainingType specialization = new TrainingType("fitness");
+        Trainer saved = existingTrainer();
+        when(userService.createUser("Ana", "Lopez")).thenReturn(user);
+        when(trainingTypeDao.findTrainingTypeByName("fitness")).thenReturn(Optional.of(specialization));
+        when(trainerDao.createTrainer(any(Trainer.class))).thenReturn(saved);
 
         //Act
-        Trainer result = trainerService.createTrainer("Ana", "Lopez", specialization);
+        Trainer result = trainerService.createTrainer("Ana", "Lopez", "fitness");
 
         //Assert
         ArgumentCaptor<Trainer> captor = ArgumentCaptor.forClass(Trainer.class);
         verify(trainerDao).createTrainer(captor.capture());
-        Trainer sentToDao = captor.getValue();
-        assertSame(sentToDao, result);
-        assertEquals(1L, sentToDao.getId());
-        assertEquals("Ana", sentToDao.getFirstName());
-        assertEquals("Lopez", sentToDao.getLastName());
-        assertEquals("Ana.Lopez", sentToDao.getUsername());
-        assertEquals("secret123", sentToDao.getPassword());
-        assertSame(specialization, sentToDao.getSpecialization());
+        Trainer submitted = captor.getValue();
+        assertSame(user, submitted.getUser());
+        assertSame(specialization, submitted.getSpecialization());
+        assertSame(saved, result);
+    }
+
+    @Test
+    void createTrainer_whenSpecializationDoesNotExist_rejectsProfile() {
+        //Arrange
+        User user = new User("Ana", "Lopez", USERNAME, PASSWORD);
+        when(userService.createUser("Ana", "Lopez")).thenReturn(user);
+        when(trainingTypeDao.findTrainingTypeByName("Unknown")).thenReturn(Optional.empty());
+
+        //Act
+        Executable create = () -> trainerService.createTrainer("Ana", "Lopez", "Unknown");
+
+        //Assert
+        assertThrows(EntityNotFoundException.class, create);
+        verifyNoInteractions(trainerDao);
     }
 
     @Test
     void getTrainer_returnsExistingTrainer() {
         //Arrange
-        Trainer trainer = new Trainer(1L, "Ana", "Lopez", "Ana.Lopez",
-                "secret123", new TrainingType("Fitness"));
-        when(trainerDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(trainer));
+        Trainer trainer = existingTrainer();
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
 
         //Act
-        Trainer result = trainerService.getTrainer("Ana.Lopez");
+        Trainer result = trainerService.getTrainer(USERNAME);
 
         //Assert
         assertSame(trainer, result);
-        verify(trainerDao).findByUsername("Ana.Lopez");
     }
 
     @Test
@@ -92,76 +102,139 @@ class TrainerServiceTest {
         when(trainerDao.findByUsername("unknown")).thenReturn(Optional.empty());
 
         //Act
-        Executable action = () -> trainerService.getTrainer("unknown");
+        Executable get = () -> trainerService.getTrainer("unknown");
 
         //Assert
-        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
-        assertEquals("Trainer not found", exception.getMessage());
-        verify(trainerDao).findByUsername("unknown");
+        assertThrows(EntityNotFoundException.class, get);
     }
 
     @Test
     void updateTrainer_updatesProvidedFields() {
         //Arrange
-        TrainingType newSpecialization = new TrainingType("Yoga");
-        Trainer trainer = new Trainer(1L, "Ana", "Lopez", "Ana.Lopez",
-                "oldPassword", new TrainingType("Fitness"));
-        UpdateTrainerRequest request = new UpdateTrainerRequest(
-                "Anabel", "Garcia", "newPassword", newSpecialization);
-        when(trainerDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(trainer));
-        when(trainerDao.updateTrainer(eq("Ana.Lopez"), any(Trainer.class)))
-                .thenAnswer(invocation -> invocation.getArgument(1));
+        Trainer trainer = existingTrainer();
+        TrainingType specialization = trainer.getSpecialization();
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", "Garcia");
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
 
         //Act
-        Trainer result = trainerService.updateTrainer("Ana.Lopez", request);
+        Trainer result = trainerService.updateTrainer(USERNAME, request);
 
         //Assert
-        ArgumentCaptor<Trainer> captor = ArgumentCaptor.forClass(Trainer.class);
-        verify(trainerDao).updateTrainer(eq("Ana.Lopez"), captor.capture());
-        assertSame(captor.getValue(), result);
-        assertEquals("Anabel", result.getFirstName());
-        assertEquals("Garcia", result.getLastName());
-        assertEquals("newPassword", result.getPassword());
-        assertSame(newSpecialization, result.getSpecialization());
-        assertEquals("Ana.Lopez", result.getUsername());
+        assertSame(trainer, result);
+        assertEquals("Anabel", result.getUser().getFirstName());
+        assertEquals("Garcia", result.getUser().getLastName());
+        assertEquals(USERNAME, result.getUser().getUsername());
+        assertEquals(PASSWORD, result.getUser().getPassword());
+        assertSame(specialization, result.getSpecialization());
     }
 
     @Test
     void updateTrainer_throwsWhenUsernameDoesNotExist() {
         //Arrange
-        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", null, null, null);
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", null);
         when(trainerDao.findByUsername("unknown")).thenReturn(Optional.empty());
 
         //Act
-        Executable action = () -> trainerService.updateTrainer("unknown", request);
+        Executable update = () -> trainerService.updateTrainer("unknown", request);
 
         //Assert
-        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
-        assertEquals("Trainer not found", exception.getMessage());
-        verify(trainerDao).findByUsername("unknown");
-        verify(trainerDao, never()).updateTrainer(any(), any(Trainer.class));
+        assertThrows(EntityNotFoundException.class, update);
     }
 
-    @Test
-    void updateTrainer_preservesFieldsWhenRequestValuesAreNull() {
+    @ParameterizedTest
+    @MethodSource("partialUpdates")
+    void updateTrainer_preservesFieldsWhenRequestValuesAreNull(
+            UpdateTrainerRequest request, String expectedFirstName, String expectedLastName) {
         //Arrange
-        TrainingType specialization = new TrainingType("Fitness");
-        Trainer trainer = new Trainer(1L, "Ana", "Lopez", "Ana.Lopez",
-                "secret123", specialization);
-        UpdateTrainerRequest request = new UpdateTrainerRequest(null, null, null, null);
-        when(trainerDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(trainer));
-        when(trainerDao.updateTrainer(eq("Ana.Lopez"), any(Trainer.class)))
-                .thenAnswer(invocation -> invocation.getArgument(1));
+        Trainer trainer = existingTrainer();
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
 
         //Act
-        Trainer result = trainerService.updateTrainer("Ana.Lopez", request);
+        Trainer result = trainerService.updateTrainer(USERNAME, request);
 
         //Assert
         assertSame(trainer, result);
-        assertEquals("Ana", result.getFirstName());
-        assertEquals("Lopez", result.getLastName());
-        assertEquals("secret123", result.getPassword());
-        assertSame(specialization, result.getSpecialization());
-        verify(trainerDao).updateTrainer("Ana.Lopez", trainer);
+        assertEquals(expectedFirstName, result.getUser().getFirstName());
+        assertEquals(expectedLastName, result.getUser().getLastName());
+    }
+
+    @ParameterizedTest
+    @MethodSource("requestsWithBlankName")
+    void updateTrainer_whenNameIsBlank_rejectsUpdate(UpdateTrainerRequest request) {
+        //Arrange
+        Trainer trainer = existingTrainer();
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
+
+        //Act
+        Executable update = () -> trainerService.updateTrainer(USERNAME, request);
+
+        //Assert
+        assertThrows(IllegalArgumentException.class, update);
+        assertEquals("Ana", trainer.getUser().getFirstName());
+        assertEquals("Lopez", trainer.getUser().getLastName());
+    }
+
+    @Test
+    void changePassword_whenValid_updatesUsersPassword() {
+        //Arrange
+        Trainer trainer = existingTrainer();
+        String newPassword = "TestPass02";
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
+
+        //Act
+        Trainer result = trainerService.changePassword(USERNAME, newPassword);
+
+        //Assert
+        assertSame(trainer, result);
+        assertEquals(newPassword, result.getUser().getPassword());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void changePassword_whenNullOrEmpty_rejectsBeforeLookup(String newPassword) {
+        //Arrange
+        String username = USERNAME;
+
+        //Act
+        Executable change = () -> trainerService.changePassword(username, newPassword);
+
+        //Assert
+        assertThrows(IllegalArgumentException.class, change);
+        verifyNoInteractions(trainerDao);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void changeActiveStatus_flipsUsersActiveState(boolean initiallyActive) {
+        //Arrange
+        Trainer trainer = existingTrainer();
+        trainer.getUser().setActive(initiallyActive);
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
+
+        //Act
+        Trainer result = trainerService.changeActiveStatus(USERNAME);
+
+        //Assert
+        assertSame(trainer, result);
+        assertEquals(!initiallyActive, result.getUser().isActive());
+    }
+
+    private static Stream<Arguments> partialUpdates() {
+        return Stream.of(
+                Arguments.of(new UpdateTrainerRequest("Anabel", null), "Anabel", "Lopez"),
+                Arguments.of(new UpdateTrainerRequest(null, "Garcia"), "Ana", "Garcia"),
+                Arguments.of(new UpdateTrainerRequest(null, null), "Ana", "Lopez")
+        );
+    }
+
+    private static Stream<UpdateTrainerRequest> requestsWithBlankName() {
+        return Stream.of(
+                new UpdateTrainerRequest("   ", null),
+                new UpdateTrainerRequest(null, "   ")
+        );
+    }
+
+    private Trainer existingTrainer() {
+        return new Trainer(new User("Ana", "Lopez", USERNAME, PASSWORD), new TrainingType("fitness"));
     }
 }

@@ -1,267 +1,185 @@
 package org.marco;
 
-import org.marco.auth.AuthenticationService;
-import org.marco.exception.AuthenticationException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.marco.auth.AuthenticationService;
 import org.marco.dto.UpdateTraineeRequest;
 import org.marco.dto.UpdateTrainerRequest;
+import org.marco.exception.AuthenticationException;
 import org.marco.model.Trainee;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
-import org.marco.model.TrainingType;
 import org.marco.service.TraineeService;
 import org.marco.service.TrainerService;
 import org.marco.service.TrainingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @Component
 public class GymFacade {
     private static final Logger LOGGER = LogManager.getLogger(GymFacade.class);
+    private static final String DATE_FORMAT_MESSAGE = "Date format is not valid; use YYYY-MM-DD";
+
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
     private final AuthenticationService auth;
 
     @Autowired
-    public GymFacade(TraineeService traineeService, TrainerService trainerService, TrainingService trainingService, AuthenticationService auth){
+    public GymFacade(TraineeService traineeService, TrainerService trainerService,
+                     TrainingService trainingService, AuthenticationService auth) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
         this.auth = auth;
     }
 
-    public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address){
-        if(firstName == null || firstName.isBlank()){
-            LOGGER.warn("Trainee creation rejected: firstName is required");
-            throw new IllegalArgumentException("First name is required in a Trainee profile");
-        }
-        if(lastName == null || lastName.isBlank()){
-            LOGGER.warn("Trainee creation rejected: lastName is required");
-            throw new IllegalArgumentException("Last name is required in a Trainee profile");
-        }
-        if(dateOfBirth != null){
-            try {
-                LocalDate date = LocalDate.parse(dateOfBirth);
-                return traineeService.createTrainee(firstName,lastName,date,address);
-            } catch (DateTimeException e){
-                LOGGER.warn("Trainee creation rejected: dateOfBirth has invalid format");
-                throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-            }
-        }
-        return traineeService.createTrainee(firstName,lastName,null,address);
+    public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address) {
+        requireNonBlank(firstName, "Trainee creation", "firstName", "First name is required in a Trainee profile");
+        requireNonBlank(lastName, "Trainee creation", "lastName", "Last name is required in a Trainee profile");
+        LocalDate birthDate = parseOptionalDate(dateOfBirth, "Trainee creation", "dateOfBirth");
+        return traineeService.createTrainee(firstName, lastName, birthDate, address);
     }
 
-    public Trainee updateTrainee(String username, String password,String usernameToUpdate, UpdateTraineeRequest newTrainee){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(usernameToUpdate == null || usernameToUpdate.isBlank()){
-            throw new IllegalArgumentException("Trainee username is required for the update");
-        }
-        if(newTrainee == null){
-            throw new IllegalArgumentException("Trainee update request is required");
-        }
-        return traineeService.updateTrainee(usernameToUpdate,newTrainee);
+    public Trainee updateTrainee(String username, String password, String usernameToUpdate,
+                                 UpdateTraineeRequest newTrainee) {
+        requireAuthentication(username, password);
+        requireNonBlank(usernameToUpdate, "Trainee update", "username", "Trainee username is required for the update");
+        requirePresent(newTrainee, "Trainee update", "request", "Trainee update request is required");
+        return traineeService.updateTrainee(usernameToUpdate, newTrainee);
     }
 
-    public Trainee changePasswordOfTrainee(String username, String password, String usernameToChange, String newPassword){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        return traineeService.changePassword(usernameToChange,newPassword);
+    public Trainee changePasswordOfTrainee(String username, String password, String usernameToChange, String newPassword) {
+        requireAuthentication(username, password);
+        return traineeService.changePassword(usernameToChange, newPassword);
     }
 
-    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange) {
+        requireAuthentication(username, password);
         return traineeService.changeActiveStatus(usernameToChange);
     }
 
-    public void deleteTrainee(String username, String password, String usernameToDelete){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public void deleteTrainee(String username, String password, String usernameToDelete) {
+        requireAuthentication(username, password);
         traineeService.deleteTrainee(usernameToDelete);
     }
 
-    public Trainee getTrainee(String username, String password, String usernameToSearch){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public Trainee getTrainee(String username, String password, String usernameToSearch) {
+        requireAuthentication(username, password);
         return traineeService.getTrainee(usernameToSearch);
     }
 
-    public List<Training> getTraineesTrainingList(String username, String password,String trainee, String from, String to, String trainerName, String trainingType){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(trainee == null){
-            LOGGER.warn("Trainee training search rejected: username is required");
-            throw new IllegalArgumentException("Trainee username is required");
-        }
-        LocalDate fromDate = null;
-        if(from != null){
-            try {
-                fromDate = LocalDate.parse(from);
-            } catch (DateTimeException e){
-                LOGGER.warn("Trainee training search rejected: from date has invalid format");
-                throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-            }
-        }
-        LocalDate toDate = null;
-        if(to != null){
-            try {
-                toDate = LocalDate.parse(to);
-            } catch (DateTimeException e){
-                LOGGER.warn("Trainee training search rejected: to date has invalid format");
-                throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-            }
-        }
-        return trainingService.getTraineesTrainingList(trainee,fromDate,toDate,trainerName,trainingType);
+    public List<Training> getTraineesTrainingList(String username, String password, String trainee,
+                                                  String from, String to, String trainerName, String trainingType) {
+        requireAuthentication(username, password);
+        requirePresent(trainee, "Trainee training search", "username", "Trainee username is required");
+        LocalDate fromDate = parseOptionalDate(from, "Trainee training search", "from");
+        LocalDate toDate = parseOptionalDate(to, "Trainee training search", "to");
+        return trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType);
     }
 
-    public Trainer createTrainer(String firstName, String lastName, String specialization){
-        if(firstName == null || firstName.isBlank()){
-            LOGGER.warn("Trainer creation rejected: firstName is required");
-            throw new IllegalArgumentException("First name is required in a Trainer profile");
-        }
-        if(lastName == null || lastName.isBlank()){
-            LOGGER.warn("Trainer creation rejected: lastName is required");
-            throw new IllegalArgumentException("Last name is required in a Trainer profile");
-        }
-        if(specialization == null || specialization.isBlank()){
-            LOGGER.warn("Trainer creation rejected: specialization is required");
-            throw new IllegalArgumentException("Specialization is required in a Trainer profile");
-        }
-        return trainerService.createTrainer(firstName,lastName,specialization);
+    public Trainer createTrainer(String firstName, String lastName, String specialization) {
+        requireNonBlank(firstName, "Trainer creation", "firstName", "First name is required in a Trainer profile");
+        requireNonBlank(lastName, "Trainer creation", "lastName", "Last name is required in a Trainer profile");
+        requireNonBlank(specialization, "Trainer creation", "specialization", "Specialization is required in a Trainer profile");
+        return trainerService.createTrainer(firstName, lastName, specialization);
     }
 
-    public Trainer updateTrainer(String username, String password, String usernameToUpdate, UpdateTrainerRequest updatedTrainer){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(usernameToUpdate == null || usernameToUpdate.isBlank()){
-            throw new IllegalArgumentException("Trainer username is required for the update");
-        }
-        if(updatedTrainer == null){
-            throw new IllegalArgumentException("Trainer update request is required");
-        }
-        return trainerService.updateTrainer(usernameToUpdate,updatedTrainer);
+    public Trainer updateTrainer(String username, String password, String usernameToUpdate,
+                                 UpdateTrainerRequest updatedTrainer) {
+        requireAuthentication(username, password);
+        requireNonBlank(usernameToUpdate, "Trainer update", "username", "Trainer username is required for the update");
+        requirePresent(updatedTrainer, "Trainer update", "request", "Trainer update request is required");
+        return trainerService.updateTrainer(usernameToUpdate, updatedTrainer);
     }
 
-    public Trainer changePasswordOfTrainer(String username, String password, String usernameToChange, String newPassword){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        return trainerService.changePassword(usernameToChange,newPassword);
+    public Trainer changePasswordOfTrainer(String username, String password, String usernameToChange, String newPassword) {
+        requireAuthentication(username, password);
+        return trainerService.changePassword(usernameToChange, newPassword);
     }
 
-    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange) {
+        requireAuthentication(username, password);
         return trainerService.changeActiveStatus(usernameToChange);
     }
 
-    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername) {
+        requireAuthentication(username, password);
         return traineeService.getAvailableTrainers(traineeUsername);
     }
 
-    public List<Trainer> updateTrainersList(String username, String password,String traineeUsername, List<Trainer> updatedTrainerList){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(traineeUsername == null || traineeUsername.isBlank()){
-            LOGGER.warn("Training creation rejected: trainee username is required");
-            throw new IllegalArgumentException("Trainee username is required to update the trainers list");
-        }
-        return traineeService.updateTrainersList(traineeUsername,updatedTrainerList);
+    public List<Trainer> updateTrainersList(String username, String password, String traineeUsername,
+                                            List<Trainer> updatedTrainerList) {
+        requireAuthentication(username, password);
+        requireNonBlank(traineeUsername, "Trainer assignment update", "traineeUsername",
+                "Trainee username is required to update the trainers list");
+        return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
     }
 
-    public Trainer getTrainer(String username, String password,String usernameToSearch){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public Trainer getTrainer(String username, String password, String usernameToSearch) {
+        requireAuthentication(username, password);
         return trainerService.getTrainer(usernameToSearch);
     }
 
-    public List<Training> getTrainersTrainingList(String username, String password,String trainer, String from, String to, String traineeName){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(trainer == null){
-            throw new IllegalArgumentException("Trainer username is required");
-        }
-        LocalDate fromDate = null;
-        if(from != null){
-            try {
-                fromDate = LocalDate.parse(from);
-            } catch (DateTimeException e){
-                LOGGER.warn("Trainer training search rejected: from date has invalid format");
-                throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-            }
-        }
-        LocalDate toDate = null;
-        if(to != null){
-            try {
-                toDate = LocalDate.parse(to);
-            } catch (DateTimeException e){
-                LOGGER.warn("Trainer training search rejected: to date has invalid format");
-                throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-            }
-        }
-        return trainingService.getTrainersTrainingList(trainer,fromDate,toDate,traineeName);
+    public List<Training> getTrainersTrainingList(String username, String password, String trainer,
+                                                   String from, String to, String traineeName) {
+        requireAuthentication(username, password);
+        requirePresent(trainer, "Trainer training search", "username", "Trainer username is required");
+        LocalDate fromDate = parseOptionalDate(from, "Trainer training search", "from");
+        LocalDate toDate = parseOptionalDate(to, "Trainer training search", "to");
+        return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
     }
 
-    public Training createTraining(String username, String password, String traineeUsername, String trainerUsername, String name, String type, String date, int duration){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
-        if(traineeUsername == null || traineeUsername.isBlank()){
-            throw new IllegalArgumentException("Trainee is required in Training");
-        }
-        if(trainerUsername == null || trainerUsername.isBlank()){
-            LOGGER.warn("Training creation rejected: trainer username is required");
-            throw new IllegalArgumentException("Trainer is required in Training");
-        }
-        if(name == null || name.isBlank()){
-            LOGGER.warn("Training creation rejected: name is required");
-            throw new IllegalArgumentException("Name is required in Training");
-        }
-        if(type == null || type.isBlank()){
-            LOGGER.warn("Training creation rejected: type is required");
-            throw new IllegalArgumentException("Type is required in Training");
-        }
-        if(date == null || date.isBlank()){
-            LOGGER.warn("Training creation rejected: date is required");
-            throw new IllegalArgumentException("Date is required in Training");
-        }
-
-        LocalDate localDate = null;
-        try {
-            localDate = LocalDate.parse(date);
-        } catch (DateTimeException e){
-            LOGGER.warn("Training creation rejected: date has invalid format");
-            throw new IllegalArgumentException("Date format is not valid; use YYYY-MM-DD", e);
-        }
-
-        return trainingService.createTraining(traineeUsername,trainerUsername,name,type,localDate,duration);
+    public Training createTraining(String username, String password, String traineeUsername, String trainerUsername,
+                                   String name, String type, String date, int duration) {
+        requireAuthentication(username, password);
+        requireNonBlank(traineeUsername, "Training creation", "traineeUsername", "Trainee is required in Training");
+        requireNonBlank(trainerUsername, "Training creation", "trainerUsername", "Trainer is required in Training");
+        requireNonBlank(name, "Training creation", "name", "Name is required in Training");
+        requireNonBlank(type, "Training creation", "type", "Type is required in Training");
+        requireNonBlank(date, "Training creation", "date", "Date is required in Training");
+        LocalDate trainingDate = parseOptionalDate(date, "Training creation", "date");
+        return trainingService.createTraining(traineeUsername, trainerUsername, name, type, trainingDate, duration);
     }
 
-    public Training getTraining(String username, String password, long id){
-        if(!auth.authorize(username,password)){
-            throw new AuthenticationException();
-        }
+    public Training getTraining(String username, String password, long id) {
+        requireAuthentication(username, password);
         return trainingService.getTraining(id);
+    }
+
+    private void requireAuthentication(String username, String password) {
+        if (!auth.authorize(username, password)) {
+            throw new AuthenticationException();
+        }
+    }
+
+    private void requireNonBlank(String value, String operation, String field, String message) {
+        if (value == null || value.isBlank()) {
+            LOGGER.warn("{} rejected: {} is required", operation, field);
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private void requirePresent(Object value, String operation, String field, String message) {
+        if (value == null) {
+            LOGGER.warn("{} rejected: {} is required", operation, field);
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private LocalDate parseOptionalDate(String value, String operation, String field) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            LOGGER.warn("{} rejected: {} has invalid date format", operation, field);
+            throw new IllegalArgumentException(DATE_FORMAT_MESSAGE, e);
+        }
     }
 }

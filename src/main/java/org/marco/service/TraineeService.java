@@ -116,7 +116,7 @@ public class TraineeService {
 
     public List<Trainer> getAvailableTrainers(String username){
         Trainee trainee = getTrainee(username);
-        List<Trainer> freeTrainers = trainerDao.getAllActiveTrainers();
+        List<Trainer> freeTrainers = new ArrayList<>(trainerDao.getAllActiveTrainers());
         List<Trainee2Trainer> relations = trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
 
         for(Trainee2Trainer relation : relations){

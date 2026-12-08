@@ -3,21 +3,26 @@ package org.marco.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainee;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
-import org.marco.repository.TraineeDao;
-import org.marco.repository.TrainerDao;
 import org.marco.repository.TrainingDao;
+import org.marco.repository.TrainingTypeDao;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -30,106 +35,126 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TrainingServiceTest {
 
-    @Mock
-    private IdGenerator idGenerator;
+    private static final String TRAINEE_USERNAME = "Ana.Lopez";
+    private static final String TRAINER_USERNAME = "Luis.Perez";
+    private static final String TRAINING_NAME = "Morning yoga";
+    private static final String TYPE_NAME = "yoga";
+    private static final String UNKNOWN_TYPE = "unknown";
+    private static final int DURATION = 60;
+    private static final LocalDate TRAINING_DATE = LocalDate.of(2026, 12, 2);
+    private static final LocalDate FROM = LocalDate.of(2026, 12, 1);
+    private static final LocalDate TO = LocalDate.of(2026, 12, 31);
 
     @Mock
-    private TraineeDao traineeDao;
-
+    private TraineeService traineeService;
     @Mock
-    private TrainerDao trainerDao;
-
+    private TrainerService trainerService;
     @Mock
     private TrainingDao trainingDao;
-
+    @Mock
+    private TrainingTypeDao trainingTypeDao;
     @InjectMocks
     private TrainingService trainingService;
 
     @Test
     void createTraining_createsAndReturnsTraining() {
         //Arrange
-        Trainee trainee = new Trainee(10L, "Ana", "Lopez", "Ana.Lopez",
-                "password", null, null);
-        Trainer trainer = new Trainer(20L, "Luis", "Perez", "Luis.Perez",
-                "password", new TrainingType("Fitness"));
-        TrainingType type = new TrainingType("Yoga");
-        LocalDate date = LocalDate.of(2026, 12, 2);
-        when(traineeDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(trainee));
-        when(trainerDao.findByUsername("Luis.Perez")).thenReturn(Optional.of(trainer));
-        when(idGenerator.nextTrainingId()).thenReturn(30L);
-        when(trainingDao.createTraining(any(Training.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        Trainee trainee = new Trainee();
+        Trainer trainer = new Trainer();
+        TrainingType type = new TrainingType(TYPE_NAME);
+        Training saved = new Training(trainee, trainer, TRAINING_NAME, type, TRAINING_DATE, DURATION);
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(trainer);
+        when(trainingTypeDao.findTrainingTypeByName(TYPE_NAME)).thenReturn(Optional.of(type));
+        when(trainingDao.createTraining(any(Training.class))).thenReturn(saved);
 
         //Act
         Training result = trainingService.createTraining(
-                "Ana.Lopez", "Luis.Perez", "Morning yoga", type, date, 60);
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, TYPE_NAME, TRAINING_DATE, DURATION);
 
         //Assert
         ArgumentCaptor<Training> captor = ArgumentCaptor.forClass(Training.class);
-        verify(traineeDao).findByUsername("Ana.Lopez");
-        verify(trainerDao).findByUsername("Luis.Perez");
-        verify(idGenerator).nextTrainingId();
         verify(trainingDao).createTraining(captor.capture());
-        Training sentToDao = captor.getValue();
-        assertSame(sentToDao, result);
-        assertEquals(30L, sentToDao.getId());
-        assertEquals(10L, sentToDao.getTrainee());
-        assertEquals(20L, sentToDao.getTrainer());
-        assertEquals("Morning yoga", sentToDao.getName());
-        assertSame(type, sentToDao.getType());
-        assertEquals(date, sentToDao.getDate());
-        assertEquals(60, sentToDao.getDuration());
+        Training submitted = captor.getValue();
+        assertSame(trainee, submitted.getTrainee());
+        assertSame(trainer, submitted.getTrainer());
+        assertSame(type, submitted.getType());
+        assertEquals(TRAINING_NAME, submitted.getName());
+        assertEquals(TRAINING_DATE, submitted.getDate());
+        assertEquals(DURATION, submitted.getDuration());
+        assertSame(saved, result);
     }
 
     @Test
     void createTraining_throwsWhenTraineeDoesNotExist() {
         //Arrange
-        Trainer trainer = new Trainer(20L, "Luis", "Perez", "Luis.Perez",
-                "password", new TrainingType("Fitness"));
-        when(traineeDao.findByUsername("unknown")).thenReturn(Optional.empty());
-        when(trainerDao.findByUsername("Luis.Perez")).thenReturn(Optional.of(trainer));
-        TrainingType type = new TrainingType("Yoga");
-        LocalDate date = LocalDate.of(2026, 12, 2);
+        EntityNotFoundException missingTrainee = new EntityNotFoundException("Trainee");
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenThrow(missingTrainee);
 
         //Act
-        Executable action = () -> trainingService.createTraining(
-                "unknown", "Luis.Perez", "Morning yoga", type, date, 60);
+        Executable create = () -> trainingService.createTraining(
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, TYPE_NAME, TRAINING_DATE, DURATION);
 
         //Assert
-        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
-        assertEquals("Trainee not found", exception.getMessage());
-        verify(traineeDao).findByUsername("unknown");
-        verify(trainerDao).findByUsername("Luis.Perez");
-        verifyNoInteractions(idGenerator, trainingDao);
+        assertSame(missingTrainee, assertThrows(EntityNotFoundException.class, create));
+        verifyNoInteractions(trainerService, trainingTypeDao, trainingDao);
     }
 
     @Test
     void createTraining_throwsWhenTrainerDoesNotExist() {
         //Arrange
-        Trainee trainee = new Trainee(10L, "Ana", "Lopez", "Ana.Lopez",
-                "password", null, null);
-        when(traineeDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(trainee));
-        when(trainerDao.findByUsername("unknown")).thenReturn(Optional.empty());
-        TrainingType type = new TrainingType("Yoga");
-        LocalDate date = LocalDate.of(2026, 12, 2);
+        EntityNotFoundException missingTrainer = new EntityNotFoundException("Trainer");
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(new Trainee());
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenThrow(missingTrainer);
 
         //Act
-        Executable action = () -> trainingService.createTraining(
-                "Ana.Lopez", "unknown", "Morning yoga", type, date, 60);
+        Executable create = () -> trainingService.createTraining(
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, TYPE_NAME, TRAINING_DATE, DURATION);
 
         //Assert
-        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
-        assertEquals("Trainer not found", exception.getMessage());
-        verify(traineeDao).findByUsername("Ana.Lopez");
-        verify(trainerDao).findByUsername("unknown");
-        verifyNoInteractions(idGenerator, trainingDao);
+        assertSame(missingTrainer, assertThrows(EntityNotFoundException.class, create));
+        verifyNoInteractions(trainingTypeDao, trainingDao);
+    }
+
+    @Test
+    void createTraining_throwsWhenTrainingTypeDoesNotExist() {
+        //Arrange
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(new Trainee());
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(new Trainer());
+        when(trainingTypeDao.findTrainingTypeByName(UNKNOWN_TYPE)).thenReturn(Optional.empty());
+
+        //Act
+        Executable create = () -> trainingService.createTraining(
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, UNKNOWN_TYPE, TRAINING_DATE, DURATION);
+
+        //Assert
+        assertThrows(EntityNotFoundException.class, create);
+        verifyNoInteractions(trainingDao);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void createTraining_rejectsNonPositiveDuration(int duration) {
+        //Arrange
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(new Trainee());
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(new Trainer());
+        when(trainingTypeDao.findTrainingTypeByName(TYPE_NAME))
+                .thenReturn(Optional.of(new TrainingType(TYPE_NAME)));
+
+        //Act
+        Executable create = () -> trainingService.createTraining(
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, TYPE_NAME, TRAINING_DATE, duration);
+
+        //Assert
+        assertThrows(IllegalArgumentException.class, create);
+        verifyNoInteractions(trainingDao);
     }
 
     @Test
     void getTraining_returnsExistingTraining() {
         //Arrange
-        Training training = new Training(30L, 10L, 20L, "Morning yoga",
-                new TrainingType("Yoga"), LocalDate.of(2026, 12, 2), 60);
+        Training training = new Training(new Trainee(), new Trainer(), TRAINING_NAME,
+                new TrainingType(TYPE_NAME), TRAINING_DATE, DURATION);
         when(trainingDao.findById(30L)).thenReturn(Optional.of(training));
 
         //Act
@@ -137,7 +162,6 @@ class TrainingServiceTest {
 
         //Assert
         assertSame(training, result);
-        verify(trainingDao).findById(30L);
     }
 
     @Test
@@ -146,11 +170,131 @@ class TrainingServiceTest {
         when(trainingDao.findById(99L)).thenReturn(Optional.empty());
 
         //Act
-        Executable action = () -> trainingService.getTraining(99L);
+        Executable get = () -> trainingService.getTraining(99L);
 
         //Assert
-        EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, action);
-        assertEquals("Training not found", exception.getMessage());
-        verify(trainingDao).findById(99L);
+        assertThrows(EntityNotFoundException.class, get);
+    }
+
+    @Test
+    void getTraineesTrainingList_resolvesTrainingTypeAndPassesFiltersToDao() {
+        //Arrange
+        Trainee trainee = new Trainee();
+        TrainingType type = new TrainingType(TYPE_NAME);
+        List<Training> expected = List.of(new Training());
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(trainingTypeDao.findTrainingTypeByName(TYPE_NAME)).thenReturn(Optional.of(type));
+        when(trainingDao.findAllTrainingsFromTraineeByCriteria(trainee, FROM, TO, "Luis", type))
+                .thenReturn(expected);
+
+        //Act
+        List<Training> result = trainingService.getTraineesTrainingList(
+                TRAINEE_USERNAME, FROM, TO, "Luis", TYPE_NAME);
+
+        //Assert
+        assertEquals(expected, result);
+        verify(trainingDao).findAllTrainingsFromTraineeByCriteria(trainee, FROM, TO, "Luis", type);
+    }
+
+    @Test
+    void getTrainersTrainingList_passesAllFiltersToDao() {
+        //Arrange
+        Trainer trainer = new Trainer();
+        List<Training> expected = List.of(new Training());
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(trainer);
+        when(trainingDao.findAllTrainingsFromTrainersByCriteria(trainer, FROM, TO, "Ana"))
+                .thenReturn(expected);
+
+        //Act
+        List<Training> result = trainingService.getTrainersTrainingList(TRAINER_USERNAME, FROM, TO, "Ana");
+
+        //Assert
+        assertEquals(expected, result);
+        verify(trainingDao).findAllTrainingsFromTrainersByCriteria(trainer, FROM, TO, "Ana");
+    }
+
+    @ParameterizedTest
+    @MethodSource("optionalDates")
+    void getTraineesTrainingList_passesOptionalDatesWithoutLookingUpType(LocalDate from, LocalDate to) {
+        //Arrange
+        Trainee trainee = new Trainee();
+        List<Training> expected = List.of(new Training());
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(trainingDao.findAllTrainingsFromTraineeByCriteria(trainee, from, to, null, null))
+                .thenReturn(expected);
+
+        //Act
+        List<Training> result = trainingService.getTraineesTrainingList(TRAINEE_USERNAME, from, to, null, null);
+
+        //Assert
+        assertEquals(expected, result);
+        verify(trainingDao).findAllTrainingsFromTraineeByCriteria(trainee, from, to, null, null);
+        verifyNoInteractions(trainingTypeDao);
+    }
+
+    @ParameterizedTest
+    @MethodSource("optionalDates")
+    void getTrainersTrainingList_passesOptionalDatesToDao(LocalDate from, LocalDate to) {
+        //Arrange
+        Trainer trainer = new Trainer();
+        List<Training> expected = List.of(new Training());
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(trainer);
+        when(trainingDao.findAllTrainingsFromTrainersByCriteria(trainer, from, to, null)).thenReturn(expected);
+
+        //Act
+        List<Training> result = trainingService.getTrainersTrainingList(TRAINER_USERNAME, from, to, null);
+
+        //Assert
+        assertEquals(expected, result);
+        verify(trainingDao).findAllTrainingsFromTrainersByCriteria(trainer, from, to, null);
+    }
+
+    @Test
+    void getTraineesTrainingList_rejectsInvertedDates() {
+        //Arrange
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(new Trainee());
+
+        //Act
+        Executable get = () -> trainingService.getTraineesTrainingList(TRAINEE_USERNAME, TO, FROM, null, null);
+
+        //Assert
+        assertThrows(IllegalArgumentException.class, get);
+        verifyNoInteractions(trainingDao);
+    }
+
+    @Test
+    void getTrainersTrainingList_rejectsInvertedDates() {
+        //Arrange
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(new Trainer());
+
+        //Act
+        Executable get = () -> trainingService.getTrainersTrainingList(TRAINER_USERNAME, TO, FROM, null);
+
+        //Assert
+        assertThrows(IllegalArgumentException.class, get);
+        verifyNoInteractions(trainingDao);
+    }
+
+    @Test
+    void getTraineesTrainingList_rejectsUnknownTrainingType() {
+        //Arrange
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(new Trainee());
+        when(trainingTypeDao.findTrainingTypeByName(UNKNOWN_TYPE)).thenReturn(Optional.empty());
+
+        //Act
+        Executable get = () -> trainingService.getTraineesTrainingList(
+                TRAINEE_USERNAME, FROM, TO, null, UNKNOWN_TYPE);
+
+        //Assert
+        assertThrows(EntityNotFoundException.class, get);
+        verifyNoInteractions(trainingDao);
+    }
+
+    private static Stream<Arguments> optionalDates() {
+        return Stream.of(
+                Arguments.of(FROM, null),
+                Arguments.of(null, TO),
+                Arguments.of(null, null)
+        );
     }
 }
