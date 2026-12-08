@@ -30,7 +30,7 @@ public class Training {
     @Column(name = "Training Date", nullable = false)
     private LocalDate date;
 
-    @Column(name = "Training Duration",nullable = false, check = @CheckConstraint(constraint = "\"Training Duration\" > 0"))
+    @Column(name = "Training Duration",nullable = false, check = @CheckConstraint(constraint = "`Training Duration` > 0"))
     private int duration;
 
     public Training(Trainee trainee, Trainer trainer, String name, TrainingType type, LocalDate date, int duration) {
