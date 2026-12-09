@@ -1,14 +1,13 @@
-package org.marco.repository;
+package org.marco.trainee2trainer.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.marco.TestPersistenceJPAConfig;
+import org.marco.config.TestPersistenceJPAConfig;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
-import org.marco.trainee2trainer.repository.JpaTrainee2TrainerDao;
 import org.marco.trainer.model.Trainer;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.user.model.User;

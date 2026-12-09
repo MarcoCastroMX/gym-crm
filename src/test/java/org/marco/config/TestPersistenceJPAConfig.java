@@ -1,4 +1,4 @@
-package org.marco;
+package org.marco.config;
 
 import org.marco.user.repository.JpaUserDao;
 import org.marco.trainee.repository.JpaTraineeDao;
@@ -31,7 +31,7 @@ public class TestPersistenceJPAConfig {
     public LocalContainerEntityManagerFactoryBean entityManagerFactoryBean(){
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
         em.setDataSource(dataSource());
-        em.setPackagesToScan("org.marco.model");
+        em.setPackagesToScan("org.marco");
 
         JpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
         em.setJpaVendorAdapter(vendorAdapter);

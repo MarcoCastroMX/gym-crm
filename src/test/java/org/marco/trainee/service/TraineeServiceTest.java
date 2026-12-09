@@ -1,4 +1,4 @@
-package org.marco.service;
+package org.marco.trainee.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -11,7 +11,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.trainee.model.Trainee;
-import org.marco.trainee.service.TraineeService;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.model.Trainer;
 import org.marco.user.model.User;

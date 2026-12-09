@@ -1,10 +1,9 @@
-package org.marco.service;
+package org.marco.trainingType.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.trainingType.repository.TrainingTypeDao;
-import org.marco.trainingType.service.TrainingTypeService;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;

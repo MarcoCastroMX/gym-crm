@@ -1,12 +1,11 @@
-package org.marco.repository;
+package org.marco.user.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
-import org.marco.TestPersistenceJPAConfig;
+import org.marco.config.TestPersistenceJPAConfig;
 import org.marco.user.model.User;
-import org.marco.user.repository.JpaUserDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.Transactional;

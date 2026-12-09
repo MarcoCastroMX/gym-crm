@@ -1,4 +1,4 @@
-package org.marco.repository;
+package org.marco.training.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -8,11 +8,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.marco.TestPersistenceJPAConfig;
+import org.marco.config.TestPersistenceJPAConfig;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainer.model.Trainer;
 import org.marco.training.model.Training;
-import org.marco.training.repository.JpaTrainingDao;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.user.model.User;
 import org.springframework.beans.factory.annotation.Autowired;

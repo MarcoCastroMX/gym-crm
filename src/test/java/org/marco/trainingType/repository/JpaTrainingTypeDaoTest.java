@@ -1,12 +1,11 @@
-package org.marco.repository;
+package org.marco.trainingType.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.marco.TestPersistenceJPAConfig;
+import org.marco.config.TestPersistenceJPAConfig;
 import org.marco.trainingType.model.TrainingType;
-import org.marco.trainingType.repository.JpaTrainingTypeDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;

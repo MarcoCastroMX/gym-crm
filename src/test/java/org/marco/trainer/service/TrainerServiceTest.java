@@ -1,4 +1,4 @@
-package org.marco.service;
+package org.marco.trainer.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,7 +12,6 @@ import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.trainer.model.Trainer;
 import org.marco.trainingType.model.TrainingType;
-import org.marco.trainer.service.TrainerService;
 import org.marco.user.model.User;
 import org.marco.trainer.repository.TrainerDao;
 import org.marco.trainingType.repository.TrainingTypeDao;
