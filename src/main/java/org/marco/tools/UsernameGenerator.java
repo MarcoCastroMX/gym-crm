@@ -2,8 +2,8 @@ package org.marco.tools;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.marco.repository.TraineeDao;
-import org.marco.repository.TrainerDao;
+import org.marco.trainee.repository.TraineeDao;
+import org.marco.trainer.repository.TrainerDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

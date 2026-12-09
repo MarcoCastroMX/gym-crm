@@ -1,14 +1,14 @@
 package org.marco;
 
-import org.marco.repository.JpaUserDao;
-import org.marco.repository.JpaTraineeDao;
-import org.marco.repository.JpaTrainee2TrainerDao;
-import org.marco.repository.JpaTrainingDao;
-import org.marco.repository.JpaTrainingTypeDao;
+import org.marco.user.repository.JpaUserDao;
+import org.marco.trainee.repository.JpaTraineeDao;
+import org.marco.trainee2trainer.repository.JpaTrainee2TrainerDao;
+import org.marco.training.repository.JpaTrainingDao;
+import org.marco.trainingType.repository.JpaTrainingTypeDao;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.marco.repository.JpaTrainerDao;
+import org.marco.trainer.repository.JpaTrainerDao;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.orm.jpa.JpaTransactionManager;

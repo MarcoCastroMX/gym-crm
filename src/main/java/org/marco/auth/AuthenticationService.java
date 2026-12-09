@@ -1,9 +1,9 @@
 package org.marco.auth;
 
-import org.marco.model.User;
+import org.marco.user.model.User;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.marco.repository.UserDao;
+import org.marco.user.repository.UserDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

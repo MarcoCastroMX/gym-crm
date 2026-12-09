@@ -2,7 +2,7 @@ package org.marco.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.marco.service.TrainingTypeService;
+import org.marco.trainingType.service.TrainingTypeService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 

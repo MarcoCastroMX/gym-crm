@@ -2,10 +2,10 @@ package org.marco.tools;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.marco.model.Trainee;
-import org.marco.model.Trainer;
-import org.marco.repository.TraineeDao;
-import org.marco.repository.TrainerDao;
+import org.marco.trainee.model.Trainee;
+import org.marco.trainer.model.Trainer;
+import org.marco.trainee.repository.TraineeDao;
+import org.marco.trainer.repository.TrainerDao;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;

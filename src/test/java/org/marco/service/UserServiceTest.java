@@ -2,10 +2,11 @@ package org.marco.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.marco.model.User;
-import org.marco.repository.JpaUserDao;
+import org.marco.user.model.User;
+import org.marco.user.repository.JpaUserDao;
 import org.marco.tools.PasswordGenerator;
 import org.marco.tools.UsernameGenerator;
+import org.marco.user.service.UserService;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
