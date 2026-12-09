@@ -95,6 +95,34 @@ class JpaTrainee2TrainerDaoTest {
     }
 
     @Test
+    void existsByTraineeAndTrainer_checksExactPair() {
+        //Arrange
+        TrainingType type = persistType();
+        Trainee target = persistTrainee("Target.User");
+        Trainee other = persistTrainee("Other.User");
+        Trainer targetTrainer = persistTrainer("Target.Trainer", type);
+        Trainer otherTrainer = persistTrainer("Other.Trainer", type);
+        persistRelationship(target, targetTrainer);
+        persistRelationship(other, otherTrainer);
+        em.flush();
+        Long targetId = target.getId();
+        Long targetTrainerId = targetTrainer.getId();
+        Long otherTrainerId = otherTrainer.getId();
+        em.clear();
+        Trainee reloadedTrainee = em.find(Trainee.class, targetId);
+        Trainer reloadedTargetTrainer = em.find(Trainer.class, targetTrainerId);
+        Trainer reloadedOtherTrainer = em.find(Trainer.class, otherTrainerId);
+
+        //Act
+        boolean existingPair = relationshipDao.existsByTraineeAndTrainer(reloadedTrainee, reloadedTargetTrainer);
+        boolean absentPair = relationshipDao.existsByTraineeAndTrainer(reloadedTrainee, reloadedOtherTrainer);
+
+        //Assert
+        assertTrue(existingPair);
+        assertFalse(absentPair);
+    }
+
+    @Test
     void deleteRelationship_removesOnlyRelationship() {
         //Arrange
         TrainingType type = persistType();

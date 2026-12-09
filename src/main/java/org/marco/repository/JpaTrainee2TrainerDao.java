@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.marco.model.Trainee;
 import org.marco.model.Trainee2Trainer;
+import org.marco.model.Trainer;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -25,6 +26,18 @@ public class JpaTrainee2TrainerDao implements Trainee2TrainerDao {
         return em.createQuery("SELECT t FROM Trainee2Trainer t WHERE t.trainee = :trainee",Trainee2Trainer.class)
                 .setParameter("trainee",trainee)
                 .getResultList();
+    }
+
+    @Override
+    public boolean existsByTraineeAndTrainer(Trainee trainee, Trainer trainer) {
+        return !em.createQuery(
+                        "SELECT t FROM Trainee2Trainer t WHERE t.trainee = :trainee AND t.trainer = :trainer",
+                        Trainee2Trainer.class)
+                .setParameter("trainee", trainee)
+                .setParameter("trainer", trainer)
+                .setMaxResults(1)
+                .getResultList()
+                .isEmpty();
     }
 
     @Override

@@ -3,11 +3,13 @@ package org.marco.service;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.model.Trainee;
+import org.marco.model.Trainee2Trainer;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
 import org.marco.repository.TrainingDao;
+import org.marco.repository.Trainee2TrainerDao;
 import org.marco.repository.TrainingTypeDao;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ public class TrainingService {
     private TrainerService trainerService;
     private TrainingDao trainingDao;
     private TrainingTypeDao trainingTypeDao;
+    private Trainee2TrainerDao trainee2TrainerDao;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -38,6 +41,9 @@ public class TrainingService {
         if(duration <= 0 ){
             LOGGER.warn("Training creation rejected because duration must be positive");
             throw new IllegalArgumentException("Duration should be greater than 0");
+        }
+        if (!trainee2TrainerDao.existsByTraineeAndTrainer(trainee, trainer)) {
+            trainee2TrainerDao.createTrainee2Trainer(new Trainee2Trainer(trainee, trainer));
         }
         Training training = new Training(trainee,trainer,name,trainingType.get(),date,duration);
         Training created = trainingDao.createTraining(training);
@@ -106,5 +112,10 @@ public class TrainingService {
     @Autowired
     public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao){
         this.trainingTypeDao = trainingTypeDao;
+    }
+
+    @Autowired
+    public void setTrainee2TrainerDao(Trainee2TrainerDao trainee2TrainerDao) {
+        this.trainee2TrainerDao = trainee2TrainerDao;
     }
 }

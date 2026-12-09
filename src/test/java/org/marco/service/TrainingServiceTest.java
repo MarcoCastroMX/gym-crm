@@ -12,6 +12,8 @@ import org.marco.model.Trainee;
 import org.marco.model.Trainer;
 import org.marco.model.Training;
 import org.marco.model.TrainingType;
+import org.marco.model.Trainee2Trainer;
+import org.marco.repository.Trainee2TrainerDao;
 import org.marco.repository.TrainingDao;
 import org.marco.repository.TrainingTypeDao;
 import org.mockito.ArgumentCaptor;
@@ -29,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +57,8 @@ class TrainingServiceTest {
     private TrainingDao trainingDao;
     @Mock
     private TrainingTypeDao trainingTypeDao;
+    @Mock
+    private Trainee2TrainerDao trainee2TrainerDao;
     @InjectMocks
     private TrainingService trainingService;
 
@@ -66,6 +72,7 @@ class TrainingServiceTest {
         when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(trainee);
         when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(trainer);
         when(trainingTypeDao.findTrainingTypeByName(TYPE_NAME)).thenReturn(Optional.of(type));
+        when(trainee2TrainerDao.existsByTraineeAndTrainer(trainee, trainer)).thenReturn(false);
         when(trainingDao.createTraining(any(Training.class))).thenReturn(saved);
 
         //Act
@@ -74,6 +81,13 @@ class TrainingServiceTest {
 
         //Assert
         ArgumentCaptor<Training> captor = ArgumentCaptor.forClass(Training.class);
+        ArgumentCaptor<Trainee2Trainer> relationshipCaptor = ArgumentCaptor.forClass(Trainee2Trainer.class);
+        verify(trainee2TrainerDao).createTrainee2Trainer(relationshipCaptor.capture());
+        assertSame(trainee, relationshipCaptor.getValue().getTrainee());
+        assertSame(trainer, relationshipCaptor.getValue().getTrainer());
+        org.mockito.InOrder order = inOrder(trainee2TrainerDao, trainingDao);
+        order.verify(trainee2TrainerDao).createTrainee2Trainer(any(Trainee2Trainer.class));
+        order.verify(trainingDao).createTraining(any(Training.class));
         verify(trainingDao).createTraining(captor.capture());
         Training submitted = captor.getValue();
         assertSame(trainee, submitted.getTrainee());
@@ -83,6 +97,30 @@ class TrainingServiceTest {
         assertEquals(TRAINING_DATE, submitted.getDate());
         assertEquals(DURATION, submitted.getDuration());
         assertSame(saved, result);
+    }
+
+    @Test
+    void createTraining_reusesExistingTraineeTrainerAssignment() {
+        //Arrange
+        Trainee trainee = new Trainee();
+        Trainer trainer = new Trainer();
+        TrainingType type = new TrainingType(TYPE_NAME);
+        Training saved = new Training(trainee, trainer, TRAINING_NAME, type, TRAINING_DATE, DURATION);
+        when(traineeService.getTrainee(TRAINEE_USERNAME)).thenReturn(trainee);
+        when(trainerService.getTrainer(TRAINER_USERNAME)).thenReturn(trainer);
+        when(trainingTypeDao.findTrainingTypeByName(TYPE_NAME)).thenReturn(Optional.of(type));
+        when(trainee2TrainerDao.existsByTraineeAndTrainer(trainee, trainer)).thenReturn(true);
+        when(trainingDao.createTraining(any(Training.class))).thenReturn(saved);
+
+        //Act
+        Training result = trainingService.createTraining(
+                TRAINEE_USERNAME, TRAINER_USERNAME, TRAINING_NAME, TYPE_NAME, TRAINING_DATE, DURATION);
+
+        //Assert
+        assertSame(saved, result);
+        verify(trainee2TrainerDao).existsByTraineeAndTrainer(trainee, trainer);
+        verify(trainee2TrainerDao, never()).createTrainee2Trainer(any(Trainee2Trainer.class));
+        verify(trainingDao).createTraining(any(Training.class));
     }
 
     @Test
@@ -97,7 +135,7 @@ class TrainingServiceTest {
 
         //Assert
         assertSame(missingTrainee, assertThrows(EntityNotFoundException.class, create));
-        verifyNoInteractions(trainerService, trainingTypeDao, trainingDao);
+        verifyNoInteractions(trainerService, trainingTypeDao, trainingDao, trainee2TrainerDao);
     }
 
     @Test
@@ -113,7 +151,7 @@ class TrainingServiceTest {
 
         //Assert
         assertSame(missingTrainer, assertThrows(EntityNotFoundException.class, create));
-        verifyNoInteractions(trainingTypeDao, trainingDao);
+        verifyNoInteractions(trainingTypeDao, trainingDao, trainee2TrainerDao);
     }
 
     @Test
@@ -129,7 +167,7 @@ class TrainingServiceTest {
 
         //Assert
         assertThrows(EntityNotFoundException.class, create);
-        verifyNoInteractions(trainingDao);
+        verifyNoInteractions(trainingDao, trainee2TrainerDao);
     }
 
     @ParameterizedTest
@@ -147,7 +185,7 @@ class TrainingServiceTest {
 
         //Assert
         assertThrows(IllegalArgumentException.class, create);
-        verifyNoInteractions(trainingDao);
+        verifyNoInteractions(trainingDao, trainee2TrainerDao);
     }
 
     @Test
