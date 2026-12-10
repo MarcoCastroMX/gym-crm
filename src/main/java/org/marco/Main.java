@@ -22,6 +22,7 @@ public class Main {
 
         StandardContext ctx = (StandardContext) tomcat.addWebapp("/", new File(webAppDirLocation).getAbsolutePath());
 
+        tomcat.getConnector();
         tomcat.start();
         tomcat.getServer().await();
     }
