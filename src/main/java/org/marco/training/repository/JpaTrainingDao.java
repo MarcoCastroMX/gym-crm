@@ -61,10 +61,11 @@ public class JpaTrainingDao implements TrainingDao{
             Join<Training, Trainer> trainer = root.join("trainer");
             Join<Trainer, User> user = trainer.join("user");
 
+            Predicate fullName = criteriaBuilder.equal(criteriaBuilder.lower(criteriaBuilder.concat(criteriaBuilder.concat(user.get("firstName")," "),user.get("lastName"))),trainerName.toLowerCase(Locale.ROOT));
             Predicate nameInFirstName = criteriaBuilder.like(criteriaBuilder.lower(user.get("firstName")),"%"+trainerName.toLowerCase(Locale.ROOT)+"%");
             Predicate nameInLastName = criteriaBuilder.like(criteriaBuilder.lower(user.get("lastName")),"%"+trainerName.toLowerCase(Locale.ROOT)+"%");
 
-            predicates.add(criteriaBuilder.or(nameInFirstName,nameInLastName));
+            predicates.add(criteriaBuilder.or(fullName,criteriaBuilder.or(nameInFirstName,nameInLastName)));
         }
         if(type != null){
             predicates.add(criteriaBuilder.equal(root.get("type"),type));
@@ -100,10 +101,11 @@ public class JpaTrainingDao implements TrainingDao{
             Join<Training,Trainee> trainee = root.join("trainee");
             Join<Trainee, User> user = trainee.join("user");
 
+            Predicate fullName = criteriaBuilder.equal(criteriaBuilder.lower(criteriaBuilder.concat(criteriaBuilder.concat(user.get("firstName")," "),user.get("lastName"))),traineeName.toLowerCase(Locale.ROOT));
             Predicate nameInFirstName = criteriaBuilder.like(criteriaBuilder.lower(user.get("firstName")),"%"+traineeName.toLowerCase(Locale.ROOT)+"%");
             Predicate nameInLastName = criteriaBuilder.like(criteriaBuilder.lower(user.get("lastName")),"%"+traineeName.toLowerCase(Locale.ROOT)+"%");
 
-            predicates.add(criteriaBuilder.or(nameInFirstName,nameInLastName));
+            predicates.add(criteriaBuilder.or(fullName,criteriaBuilder.or(nameInFirstName,nameInLastName)));
         }
 
         criteriaQuery.select(root).where(predicates);

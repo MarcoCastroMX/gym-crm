@@ -3,14 +3,13 @@ package org.marco.trainer.controller;
 import jakarta.validation.Valid;
 import org.marco.GymFacade;
 import org.marco.auth.AuthorizationExtractor;
-import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.TraineesListResponse;
-import org.marco.trainee.dto.UpdateTraineeProfileResponse;
-import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.dto.*;
 import org.marco.trainer.model.Trainer;
+import org.marco.training.dto.TrainerTrainingListResponse;
+import org.marco.training.model.Training;
 import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +67,22 @@ public class TrainerController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/trainers/{username}/trainings")
+    public ResponseEntity<List<TrainerTrainingListResponse>> getTrainingFromTrainee(
+            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @PathVariable("username") String username,
+            @RequestParam(value = "from",required = false) String from,
+            @RequestParam(value = "to",required = false) String to,
+            @RequestParam(value = "traineeName", required = false) String traineeName){
+
+        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
+        List<Training> trainings = gymFacade.getTrainersTrainingList(credentials.username(), credentials.password(),username,from,to,traineeName);
+
+        List<TrainerTrainingListResponse> response = createTrainingsListResponse(trainings);
+
+        return  ResponseEntity.ok(response);
+    }
+
     private List<TraineesListResponse> createTraineesListResponse(List<Trainee2Trainer> relations){
         List<TraineesListResponse> traineesListResponses = new ArrayList<>();
         for(Trainee2Trainer trainee2Trainer : relations){
@@ -75,6 +90,14 @@ public class TrainerController {
             traineesListResponses.add(new TraineesListResponse(trainee.getUser().getUsername(),trainee.getUser().getFirstName(),trainee.getUser().getLastName()));
         }
         return  traineesListResponses;
+    }
+
+    private List<TrainerTrainingListResponse> createTrainingsListResponse(List<Training> trainings){
+        List<TrainerTrainingListResponse> trainingsListResponses = new ArrayList<>();
+        for(Training training : trainings){
+            trainingsListResponses.add(new TrainerTrainingListResponse(training.getName(),training.getDate(),training.getType(),training.getDuration(),training.getTrainee().getUser().getFirstName() + " " + training.getTrainee().getUser().getLastName()));
+        }
+        return  trainingsListResponses;
     }
 
     @Autowired

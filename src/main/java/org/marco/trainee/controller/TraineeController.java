@@ -9,6 +9,8 @@ import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.dto.TrainersListRequest;
 import org.marco.trainer.dto.TrainersListResponse;
 import org.marco.trainer.model.Trainer;
+import org.marco.training.dto.TraineeTrainingsListResponse;
+import org.marco.training.model.Training;
 import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -112,12 +114,37 @@ public class TraineeController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/trainees/{username}/trainings")
+    public ResponseEntity<List<TraineeTrainingsListResponse>> getTrainingsFromTrainee(
+            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @PathVariable("username") String username,
+            @RequestParam(value = "from",required = false) String from,
+            @RequestParam(value = "to",required = false) String to,
+            @RequestParam(value = "trainerName", required = false) String trainerName,
+            @RequestParam(value = "trainingType", required = false) String trainingType){
+
+        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
+        List<Training> trainings = gymFacade.getTraineesTrainingList(credentials.username(), credentials.password(), username,from,to,trainerName,trainingType);
+
+        List<TraineeTrainingsListResponse> response = createTrainingsListResponse(trainings);
+
+        return  ResponseEntity.ok(response);
+    }
+
     private List<TrainersListResponse> createTrainersListResponse(List<Trainer> relations){
         List<TrainersListResponse> trainersListResponses = new ArrayList<>();
         for(Trainer trainer : relations){
             trainersListResponses.add(new TrainersListResponse(trainer.getUser().getUsername(),trainer.getUser().getFirstName(),trainer.getUser().getLastName(),trainer.getSpecialization()));
         }
         return  trainersListResponses;
+    }
+
+    private List<TraineeTrainingsListResponse> createTrainingsListResponse(List<Training> trainings){
+        List<TraineeTrainingsListResponse> trainingsListResponses = new ArrayList<>();
+        for(Training training : trainings){
+            trainingsListResponses.add(new TraineeTrainingsListResponse(training.getName(),training.getDate(),training.getType(),training.getDuration(),training.getTrainer().getUser().getFirstName() + " " + training.getTrainer().getUser().getLastName()));
+        }
+        return  trainingsListResponses;
     }
 
     @Autowired

@@ -83,6 +83,7 @@ public class TrainingService {
         LOGGER.debug("Trainee training search completed: traineeId={}, results={}, from={}, to={}, trainerFilter={}, typeFilter={}", trainee.getId(), results.size(), from, to, trainerName != null, type != null);
         return results;
     }
+
     public List<Training> getTrainersTrainingList(String username, LocalDate from, LocalDate to, String traineeName){
         Trainer trainer = trainerService.getTrainer(username);
         if(from != null && to != null){

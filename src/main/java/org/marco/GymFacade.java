@@ -11,10 +11,13 @@ import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.AuthenticationException;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainer.model.Trainer;
+import org.marco.training.dto.RegisterTrainingRequest;
 import org.marco.training.model.Training;
 import org.marco.trainee.service.TraineeService;
 import org.marco.trainer.service.TrainerService;
 import org.marco.training.service.TrainingService;
+import org.marco.trainingType.model.TrainingType;
+import org.marco.trainingType.service.TrainingTypeService;
 import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -32,15 +35,17 @@ public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private final TrainingTypeService trainingTypeService;
     private final UserService userService;
     private final AuthenticationService auth;
 
     @Autowired
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService, UserService userService, AuthenticationService auth) {
+                     TrainingService trainingService, TrainingTypeService trainingTypeService, UserService userService, AuthenticationService auth) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
+        this.trainingTypeService = trainingTypeService;
         this.userService = userService;
         this.auth = auth;
     }
@@ -124,6 +129,33 @@ public class GymFacade {
         return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
     }
 
+    public Training createTraining(String username, String password, RegisterTrainingRequest trainingRequest) {
+        requireAuthentication(username, password);
+        requirePresent(trainingRequest,"Training create","request","Training creation request is required");
+
+        return trainingService.createTraining(trainingRequest.traineeUsername(), trainingRequest.trainerUsername(), trainingRequest.name(), trainingRequest.type(), trainingRequest.date(), trainingRequest.duration());
+    }
+
+    public List<Training> getTraineesTrainingList(String username, String password, String trainee, String from, String to, String trainerName, String trainingType) {
+        requireAuthentication(username, password);
+        requirePresent(trainee, "Trainee training search", "username", "Trainee username is required");
+        LocalDate fromDate = parseOptionalDate(from, "Trainee training search", "from");
+        LocalDate toDate = parseOptionalDate(to, "Trainee training search", "to");
+        return trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType);
+    }
+
+    public List<Training> getTrainersTrainingList(String username, String password, String trainer, String from, String to, String traineeName) {
+        requireAuthentication(username, password);
+        requirePresent(trainer, "Trainer training search", "username", "Trainer username is required");
+        LocalDate fromDate = parseOptionalDate(from, "Trainer training search", "from");
+        LocalDate toDate = parseOptionalDate(to, "Trainer training search", "to");
+        return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
+    }
+
+    public List<TrainingType> getAllTrainingTypes(String username, String password){
+        requireAuthentication(username,password);
+        return trainingTypeService.getAllTrainingTypes();
+    }
 
 
 
@@ -143,18 +175,6 @@ public class GymFacade {
         return traineeService.changeActiveStatus(usernameToChange);
     }
 
-
-    public List<Training> getTraineesTrainingList(String username, String password, String trainee,
-                                                  String from, String to, String trainerName, String trainingType) {
-        requireAuthentication(username, password);
-        requirePresent(trainee, "Trainee training search", "username", "Trainee username is required");
-        LocalDate fromDate = parseOptionalDate(from, "Trainee training search", "from");
-        LocalDate toDate = parseOptionalDate(to, "Trainee training search", "to");
-        return trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType);
-    }
-
-
-
     public Trainer updateTrainer(String username, String password, String usernameToUpdate,
                                  UpdateTrainerRequest updatedTrainer) {
         requireAuthentication(username, password);
@@ -173,26 +193,7 @@ public class GymFacade {
         return trainerService.changeActiveStatus(usernameToChange);
     }
 
-    public List<Training> getTrainersTrainingList(String username, String password, String trainer,
-                                                   String from, String to, String traineeName) {
-        requireAuthentication(username, password);
-        requirePresent(trainer, "Trainer training search", "username", "Trainer username is required");
-        LocalDate fromDate = parseOptionalDate(from, "Trainer training search", "from");
-        LocalDate toDate = parseOptionalDate(to, "Trainer training search", "to");
-        return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
-    }
 
-    public Training createTraining(String username, String password, String traineeUsername, String trainerUsername,
-                                   String name, String type, String date, int duration) {
-        requireAuthentication(username, password);
-        requireNonBlank(traineeUsername, "Training creation", "traineeUsername", "Trainee is required in Training");
-        requireNonBlank(trainerUsername, "Training creation", "trainerUsername", "Trainer is required in Training");
-        requireNonBlank(name, "Training creation", "name", "Name is required in Training");
-        requireNonBlank(type, "Training creation", "type", "Type is required in Training");
-        requireNonBlank(date, "Training creation", "date", "Date is required in Training");
-        LocalDate trainingDate = parseOptionalDate(date, "Training creation", "date");
-        return trainingService.createTraining(traineeUsername, trainerUsername, name, type, trainingDate, duration);
-    }
 
     public Training getTraining(String username, String password, long id) {
         requireAuthentication(username, password);

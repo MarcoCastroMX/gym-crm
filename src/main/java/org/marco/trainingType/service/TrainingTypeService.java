@@ -34,6 +34,10 @@ public class TrainingTypeService {
         LOGGER.info("Training type initialization completed: added={}, existing={}", added, existing);
     }
 
+    public List<TrainingType> getAllTrainingTypes(){
+        return trainingTypeDao.findAllTrainingTypes();
+    }
+
     @Autowired
     public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao){
         this.trainingTypeDao = trainingTypeDao;

@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import org.marco.trainingType.model.TrainingType;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -26,5 +27,11 @@ public class JpaTrainingTypeDao implements TrainingTypeDao{
                 .getResultList()
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public List<TrainingType> findAllTrainingTypes() {
+        return em.createQuery("SELECT t FROM TrainingType t",TrainingType.class)
+                .getResultList();
     }
 }
