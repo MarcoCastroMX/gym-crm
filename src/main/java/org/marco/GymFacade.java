@@ -3,7 +3,10 @@ package org.marco;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.auth.AuthenticationService;
+import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
+import org.marco.trainee2trainer.model.Trainee2Trainer;
+import org.marco.trainer.dto.TrainerAndRelationsDTO;
 import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.AuthenticationException;
 import org.marco.trainee.model.Trainee;
@@ -12,11 +15,13 @@ import org.marco.training.model.Training;
 import org.marco.trainee.service.TraineeService;
 import org.marco.trainer.service.TrainerService;
 import org.marco.training.service.TrainingService;
+import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -27,14 +32,16 @@ public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private final UserService userService;
     private final AuthenticationService auth;
 
     @Autowired
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService, AuthenticationService auth) {
+                     TrainingService trainingService, UserService userService, AuthenticationService auth) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
+        this.userService = userService;
         this.auth = auth;
     }
 
@@ -45,13 +52,86 @@ public class GymFacade {
         return traineeService.createTrainee(firstName, lastName, birthDate, address);
     }
 
-    public Trainee updateTrainee(String username, String password, String usernameToUpdate,
-                                 UpdateTraineeRequest newTrainee) {
+    public Trainer createTrainer(String firstName, String lastName, String specialization) {
+        requireNonBlank(firstName, "Trainer creation", "firstName", "First name is required in a Trainer profile");
+        requireNonBlank(lastName, "Trainer creation", "lastName", "Last name is required in a Trainer profile");
+        requireNonBlank(specialization, "Trainer creation", "specialization", "Specialization is required in a Trainer profile");
+        return trainerService.createTrainer(firstName, lastName, specialization);
+    }
+
+    public void changeUserPassword(String username,String password,String newPassword){
+        requireAuthentication(username,password);
+        requireNonBlank(newPassword,"User change password","new password","New password is required");
+        userService.changeUserPassword(username, newPassword);
+    }
+
+    public TraineeAndRelationsDTO getTraineeProfile(String username, String password, String usernameToSearch) {
+        requireAuthentication(username, password);
+        requireNonBlank(usernameToSearch, "Trainee search", "username", "Trainee username is required for the search");
+
+        Trainee trainee = traineeService.getTrainee(usernameToSearch);
+        List<Trainee2Trainer> relations = traineeService.getAllTrainersFromTrainee(trainee);
+
+        return new TraineeAndRelationsDTO(trainee,relations);
+    }
+
+    public TraineeAndRelationsDTO updateTraineeProfile(String username, String password, String usernameToUpdate, UpdateTraineeRequest newTrainee) {
         requireAuthentication(username, password);
         requireNonBlank(usernameToUpdate, "Trainee update", "username", "Trainee username is required for the update");
         requirePresent(newTrainee, "Trainee update", "request", "Trainee update request is required");
-        return traineeService.updateTrainee(usernameToUpdate, newTrainee);
+
+        Trainee trainee = traineeService.updateTrainee(usernameToUpdate, newTrainee);
+        List<Trainee2Trainer> relations = traineeService.getAllTrainersFromTrainee(trainee);
+
+        return new TraineeAndRelationsDTO(trainee,relations);
     }
+
+    public void deleteTrainee(String username, String password, String usernameToDelete) {
+        requireAuthentication(username, password);
+        traineeService.deleteTrainee(usernameToDelete);
+    }
+
+    public TrainerAndRelationsDTO getTrainerProfile(String username, String password, String usernameToSearch) {
+        requireAuthentication(username, password);
+        requireNonBlank(usernameToSearch, "Trainer search", "username", "Trainer username is required for the search");
+
+        Trainer trainer = trainerService.getTrainer(usernameToSearch);
+        List<Trainee2Trainer> relations = trainerService.getAllTraineesFromTrainer(trainer);
+
+        return new TrainerAndRelationsDTO(trainer,relations);
+    }
+
+    public TrainerAndRelationsDTO updateTrainerProfile(String username, String password, String usernameToUpdate, UpdateTrainerRequest newTrainer) {
+        requireAuthentication(username, password);
+        requireNonBlank(usernameToUpdate, "Trainer update", "username", "Trainer username is required for the update");
+        requirePresent(newTrainer, "Trainer update", "request", "Trainer update request is required");
+
+        Trainer trainer = trainerService.updateTrainer(usernameToUpdate, newTrainer);
+        List<Trainee2Trainer> relations = trainerService.getAllTraineesFromTrainer(trainer);
+
+        return new TrainerAndRelationsDTO(trainer,relations);
+    }
+
+    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername) {
+        requireAuthentication(username, password);
+        return traineeService.getAvailableTrainers(traineeUsername);
+    }
+
+    public List<Trainer> updateTrainersList(String username, String password, String traineeUsername, List<String> updatedTrainerList) {
+        requireAuthentication(username, password);
+        requireNonBlank(traineeUsername, "Trainer assignment update", "traineeUsername", "Trainee username is required to update the trainers list");
+
+        return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
+    }
+
+
+
+
+
+
+
+
+
 
     public Trainee changePasswordOfTrainee(String username, String password, String usernameToChange, String newPassword) {
         requireAuthentication(username, password);
@@ -63,15 +143,6 @@ public class GymFacade {
         return traineeService.changeActiveStatus(usernameToChange);
     }
 
-    public void deleteTrainee(String username, String password, String usernameToDelete) {
-        requireAuthentication(username, password);
-        traineeService.deleteTrainee(usernameToDelete);
-    }
-
-    public Trainee getTrainee(String username, String password, String usernameToSearch) {
-        requireAuthentication(username, password);
-        return traineeService.getTrainee(usernameToSearch);
-    }
 
     public List<Training> getTraineesTrainingList(String username, String password, String trainee,
                                                   String from, String to, String trainerName, String trainingType) {
@@ -82,12 +153,7 @@ public class GymFacade {
         return trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType);
     }
 
-    public Trainer createTrainer(String firstName, String lastName, String specialization) {
-        requireNonBlank(firstName, "Trainer creation", "firstName", "First name is required in a Trainer profile");
-        requireNonBlank(lastName, "Trainer creation", "lastName", "Last name is required in a Trainer profile");
-        requireNonBlank(specialization, "Trainer creation", "specialization", "Specialization is required in a Trainer profile");
-        return trainerService.createTrainer(firstName, lastName, specialization);
-    }
+
 
     public Trainer updateTrainer(String username, String password, String usernameToUpdate,
                                  UpdateTrainerRequest updatedTrainer) {
@@ -105,24 +171,6 @@ public class GymFacade {
     public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange) {
         requireAuthentication(username, password);
         return trainerService.changeActiveStatus(usernameToChange);
-    }
-
-    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername) {
-        requireAuthentication(username, password);
-        return traineeService.getAvailableTrainers(traineeUsername);
-    }
-
-    public List<Trainer> updateTrainersList(String username, String password, String traineeUsername,
-                                            List<Trainer> updatedTrainerList) {
-        requireAuthentication(username, password);
-        requireNonBlank(traineeUsername, "Trainer assignment update", "traineeUsername",
-                "Trainee username is required to update the trainers list");
-        return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
-    }
-
-    public Trainer getTrainer(String username, String password, String usernameToSearch) {
-        requireAuthentication(username, password);
-        return trainerService.getTrainer(usernameToSearch);
     }
 
     public List<Training> getTrainersTrainingList(String username, String password, String trainer,
@@ -149,6 +197,12 @@ public class GymFacade {
     public Training getTraining(String username, String password, long id) {
         requireAuthentication(username, password);
         return trainingService.getTraining(id);
+    }
+
+    public List<Trainee2Trainer> getAllTrainersFromTrainee(String username, String password, String traineeUsername){
+        requireAuthentication(username,password);
+        requireNonBlank(traineeUsername,"Get Trainers","username","Username is required");
+        return traineeService.getAllTrainersFromTrainee(traineeUsername);
     }
 
     private void requireAuthentication(String username, String password) {

@@ -43,21 +43,11 @@ public class TraineeService {
     public Trainee updateTrainee(String username, UpdateTraineeRequest updatedTrainee){
         Trainee newTrainee = getTrainee(username);
 
-        if(updatedTrainee.firstName() != null){
-            if(updatedTrainee.firstName().isBlank()){
-                throw new IllegalArgumentException("First name must not be blank");
-            }
-            LOGGER.debug("Trainee profile update requested: id= {}, field=firstName",newTrainee.getId());
-            newTrainee.getUser().setFirstName(updatedTrainee.firstName());
-        }
+        LOGGER.debug("Trainee profile update requested: id= {}, field=firstName",newTrainee.getId());
+        newTrainee.getUser().setFirstName(updatedTrainee.firstName());
 
-        if(updatedTrainee.lastName()!= null){
-            if(updatedTrainee.lastName().isBlank()){
-                throw new IllegalArgumentException("Last name must not be blank");
-            }
-            LOGGER.debug("Trainee profile update requested: id= {}, field=lastName",newTrainee.getId());
-            newTrainee.getUser().setLastName(updatedTrainee.lastName());
-        }
+        LOGGER.debug("Trainee profile update requested: id= {}, field=lastName",newTrainee.getId());
+        newTrainee.getUser().setLastName(updatedTrainee.lastName());
 
         if(updatedTrainee.dateOfBirth()!= null){
             LOGGER.debug("Trainee profile update requested: id= {}, field=dateOfBirth",newTrainee.getId());
@@ -68,6 +58,9 @@ public class TraineeService {
             LOGGER.debug("Trainee profile update requested: id= {}, field=address",newTrainee.getId());
             newTrainee.setAddress(updatedTrainee.address());
         }
+
+        LOGGER.debug("Trainee profile update requested: id= {}, field=isActive",newTrainee.getId());
+        newTrainee.getUser().setActive(updatedTrainee.isActive());
 
         LOGGER.info("Trainee updated correctly with id: {}", newTrainee.getId());
         return newTrainee;
@@ -130,17 +123,20 @@ public class TraineeService {
     }
 
     @Transactional
-    public List<Trainer> updateTrainersList(String username, List<Trainer> newTrainers){
+    public List<Trainer> updateTrainersList(String username, List<String> newTrainers){
         if(newTrainers == null){
             throw new IllegalArgumentException("The trainers list cannot be null");
         }
         Trainee trainee = getTrainee(username);
         List<Trainer> trainers = new ArrayList<>();
         if(!newTrainers.isEmpty()){
-            for(Trainer t :newTrainers){
-                Optional<Trainer> trainer = trainerDao.findByUsername(t.getUser().getUsername());
+            for(String trainerUsername :newTrainers){
+                Optional<Trainer> trainer = trainerDao.findByUsername(trainerUsername);
                 if(trainer.isEmpty()){
-                    throw new EntityNotFoundException("Trainer " + t.getUser().getUsername());
+                    throw new EntityNotFoundException("Trainer " + trainerUsername);
+                }
+                if(!trainer.get().getUser().isActive()){
+                    throw new RuntimeException("Trainer " + trainerUsername + "is not available for trainings");
                 }
                 if(!trainers.contains(trainer.get())){
                     trainers.add(trainer.get());
@@ -167,6 +163,15 @@ public class TraineeService {
 
         LOGGER.info("Trainer assignments updated for trainee id {}: added={}, removed={}, total={}", trainee.getId(), added, removed, trainerList.size());
         return trainerList;
+    }
+
+    public List<Trainee2Trainer> getAllTrainersFromTrainee(String username){
+        Trainee trainee = getTrainee(username);
+        return trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
+    }
+
+    public List<Trainee2Trainer> getAllTrainersFromTrainee(Trainee trainee){
+        return trainee2TrainerDao.findAllRelationshipsFromTrainee(trainee);
     }
 
     @Autowired

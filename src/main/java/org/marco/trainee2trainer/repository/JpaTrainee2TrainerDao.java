@@ -29,6 +29,13 @@ public class JpaTrainee2TrainerDao implements Trainee2TrainerDao {
     }
 
     @Override
+    public List<Trainee2Trainer> findAllRelationshipsFromTrainer(Trainer trainer) {
+        return em.createQuery("SELECT t FROM Trainee2Trainer t WHERE t.trainer = :trainer",Trainee2Trainer.class)
+                .setParameter("trainer",trainer)
+                .getResultList();
+    }
+
+    @Override
     public boolean existsByTraineeAndTrainer(Trainee trainee, Trainer trainer) {
         return !em.createQuery(
                         "SELECT t FROM Trainee2Trainer t WHERE t.trainee = :trainee AND t.trainer = :trainer",

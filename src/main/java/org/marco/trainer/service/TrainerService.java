@@ -2,6 +2,8 @@ package org.marco.trainer.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.marco.trainee2trainer.model.Trainee2Trainer;
+import org.marco.trainee2trainer.repository.Trainee2TrainerDao;
 import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.trainer.model.Trainer;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 
@@ -22,6 +25,8 @@ public class TrainerService {
     private UserService userService;
     private TrainerDao trainerDao;
     private TrainingTypeDao trainingTypeDao;
+    private Trainee2TrainerDao trainee2TrainerDao;
+
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -42,21 +47,14 @@ public class TrainerService {
     public Trainer updateTrainer(String username, UpdateTrainerRequest updatedTrainer){
         Trainer trainer = getTrainer(username);
 
-        if(updatedTrainer.firstName() != null){
-            if(updatedTrainer.firstName().isBlank()){
-                throw new IllegalArgumentException("First name must not be blank");
-            }
-            LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",trainer.getId());
-            trainer.getUser().setFirstName(updatedTrainer.firstName());
-        }
+        LOGGER.debug("Trainer profile update requested: id= {}, field=firstName ",trainer.getId());
+        trainer.getUser().setFirstName(updatedTrainer.firstName());
 
-        if(updatedTrainer.lastName()!= null){
-            if(updatedTrainer.lastName().isBlank()){
-                throw new IllegalArgumentException("Last name must not be blank");
-            }
-            LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",trainer.getId());
-            trainer.getUser().setLastName(updatedTrainer.lastName());
-        }
+        LOGGER.debug("Trainer profile update requested: id= {}, field=lastName",trainer.getId());
+        trainer.getUser().setLastName(updatedTrainer.lastName());
+
+        LOGGER.debug("Trainer profile update requested: id= {}, field=isActive",trainer.getId());
+        trainer.getUser().setActive(updatedTrainer.isActive());
 
         LOGGER.info("Trainer updated correctly with id: {}",trainer.getId());
         return trainer;
@@ -92,6 +90,10 @@ public class TrainerService {
         return query.get();
     }
 
+    public List<Trainee2Trainer> getAllTraineesFromTrainer(Trainer trainer){
+        return trainee2TrainerDao.findAllRelationshipsFromTrainer(trainer);
+    }
+
     @Autowired
     public void setUserService(UserService userService){
         this.userService = userService;
@@ -104,4 +106,9 @@ public class TrainerService {
 
     @Autowired
     public void setTrainingTypeDao(TrainingTypeDao trainingTypeDao){this.trainingTypeDao = trainingTypeDao;}
+
+    @Autowired
+    public void setTrainee2TrainerDao(Trainee2TrainerDao trainee2TrainerDao){
+        this.trainee2TrainerDao =trainee2TrainerDao;
+    }
 }
