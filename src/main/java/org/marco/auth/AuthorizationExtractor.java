@@ -1,44 +1,50 @@
 package org.marco.auth;
 
+import org.marco.exception.AuthenticationException;
 import org.marco.user.dto.LoginCredentials;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 @Component
 public class AuthorizationExtractor {
 
-    public LoginCredentials extractAuthorization(String header){
-        if(header.isBlank()){
-            throw new RuntimeException("Authorization Header is empty");
+    public LoginCredentials extractAuthorization(String header) {
+        if (header == null || header.isBlank()) {
+            throw new AuthenticationException();
         }
 
-        if(!header.contains("Basic ") || header.contains("basic ")){
-            throw new RuntimeException(("Wrong Authorization header format"));
+        String normalizedHeader = header.strip();
+        int separator = normalizedHeader.indexOf(' ');
+        if (separator < 0 || !"Basic".equalsIgnoreCase(normalizedHeader.substring(0, separator))) {
+            throw new AuthenticationException();
         }
-        String value = header.substring(6);
+
+        String encodedCredentials = normalizedHeader.substring(separator).strip();
+        if (encodedCredentials.isEmpty()) {
+            throw new AuthenticationException();
+        }
+
         byte[] decodedBytes;
-        try{
-            decodedBytes = Base64.getDecoder().decode(value);
-        }catch (IllegalArgumentException e){
-            throw new RuntimeException("Unable to decode");
+        try {
+            decodedBytes = Base64.getDecoder().decode(encodedCredentials);
+        } catch (IllegalArgumentException e) {
+            throw new AuthenticationException();
         }
 
-        String decodedString = new String(decodedBytes);
-        if(!decodedString.contains(":")){
-            throw new RuntimeException("Key does not contains the correct forma <username>:<password> ");
+        String decodedCredentials = new String(decodedBytes, StandardCharsets.UTF_8);
+        int colon = decodedCredentials.indexOf(':');
+        if (colon < 0) {
+            throw new AuthenticationException();
         }
 
-        String[] splitString = decodedString.split(":",2);
-
-        if(splitString[0].isBlank()){
-            throw new RuntimeException("Username is blank");
-        }
-        if(splitString[1].isBlank()){
-            throw new RuntimeException("Password is blank");
+        String username = decodedCredentials.substring(0, colon);
+        String password = decodedCredentials.substring(colon + 1);
+        if (username.isBlank() || password.isBlank()) {
+            throw new AuthenticationException();
         }
 
-        return new LoginCredentials(splitString[0],splitString[1]);
+        return new LoginCredentials(username, password);
     }
-
 }

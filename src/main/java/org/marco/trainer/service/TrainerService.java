@@ -73,10 +73,10 @@ public class TrainerService {
     }
 
     @Transactional
-    public Trainer changeActiveStatus(String username){
+    public Trainer changeActiveStatus(String username, Boolean newStatus){
         Trainer trainer = getTrainer(username);
-        trainer.getUser().setActive(!trainer.getUser().isActive());
-        LOGGER.info("Trainer active status toggled for id: {}; active={}", trainer.getId(), trainer.getUser().isActive());
+        trainer.getUser().setActive(newStatus);
+        LOGGER.info("Trainer active status changed for id: {}; active={}", trainer.getId(), trainer.getUser().isActive());
         return trainer;
     }
 

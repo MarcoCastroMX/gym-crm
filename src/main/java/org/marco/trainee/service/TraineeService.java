@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.exception.InactiveTrainerException;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.model.Trainer;
@@ -79,10 +80,10 @@ public class TraineeService {
     }
 
     @Transactional
-    public Trainee changeActiveStatus(String username){
+    public Trainee changeActiveStatus(String username, Boolean newStatus){
         Trainee trainee = getTrainee(username);
-        trainee.getUser().setActive(!trainee.getUser().isActive());
-        LOGGER.info("Trainee active status toggled for id: {}; active={}", trainee.getId(), trainee.getUser().isActive());
+        trainee.getUser().setActive(newStatus);
+        LOGGER.info("Trainee active status changed for id: {}; active={}", trainee.getId(), trainee.getUser().isActive());
         return trainee;
     }
 
@@ -136,7 +137,7 @@ public class TraineeService {
                     throw new EntityNotFoundException("Trainer " + trainerUsername);
                 }
                 if(!trainer.get().getUser().isActive()){
-                    throw new RuntimeException("Trainer " + trainerUsername + "is not available for trainings");
+                    throw new InactiveTrainerException(trainerUsername);
                 }
                 if(!trainers.contains(trainer.get())){
                     trainers.add(trainer.get());

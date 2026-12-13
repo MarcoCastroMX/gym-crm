@@ -11,12 +11,15 @@ import org.marco.trainer.dto.TrainersListResponse;
 import org.marco.trainer.model.Trainer;
 import org.marco.training.dto.TraineeTrainingsListResponse;
 import org.marco.training.model.Training;
+import org.marco.user.dto.ChangeStatusRequest;
 import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -33,7 +36,11 @@ public class TraineeController {
         Trainee created = gymFacade.createTrainee(newTrainee.firstName(),newTrainee.lastName(),newTrainee.dateOfBirth(), newTrainee.address());
         UserProfileResponse response = new UserProfileResponse(created.getUser().getUsername(),created.getUser().getPassword());
 
-        URI uri = URI.create("trainee/"+created.getId());
+        URI uri = ServletUriComponentsBuilder.fromCurrentRequestUri()
+                .pathSegment("{username}")
+                .encode()
+                .buildAndExpand(response.username())
+                .toUri();
 
         return ResponseEntity.created(uri).body(response);
     }
@@ -129,6 +136,18 @@ public class TraineeController {
         List<TraineeTrainingsListResponse> response = createTrainingsListResponse(trainings);
 
         return  ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/trainees/{username}")
+    public ResponseEntity<Void> changeActiveStatus(
+            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @PathVariable("username") String username,
+            @Valid @RequestBody ChangeStatusRequest request){
+
+        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
+        gymFacade.changeActiveStatusOfTrainee(credentials.username(), credentials.password(),username,request.isActive());
+
+        return new ResponseEntity<>(HttpStatus.OK);
     }
 
     private List<TrainersListResponse> createTrainersListResponse(List<Trainer> relations){

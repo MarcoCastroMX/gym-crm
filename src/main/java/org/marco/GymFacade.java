@@ -157,53 +157,21 @@ public class GymFacade {
         return trainingTypeService.getAllTrainingTypes();
     }
 
-
-
-
-
-
-
-
-
-    public Trainee changePasswordOfTrainee(String username, String password, String usernameToChange, String newPassword) {
+    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange, Boolean newStatus) {
         requireAuthentication(username, password);
-        return traineeService.changePassword(usernameToChange, newPassword);
+        requirePresent(newStatus,"Change Trainee status","isActive","New active status is required");
+        return traineeService.changeActiveStatus(usernameToChange,newStatus);
     }
 
-    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange) {
+    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange,Boolean newStatus) {
         requireAuthentication(username, password);
-        return traineeService.changeActiveStatus(usernameToChange);
+        requirePresent(newStatus,"Change Trainer status","isActive","New active status is required");
+        return trainerService.changeActiveStatus(usernameToChange,newStatus);
     }
-
-    public Trainer updateTrainer(String username, String password, String usernameToUpdate,
-                                 UpdateTrainerRequest updatedTrainer) {
-        requireAuthentication(username, password);
-        requireNonBlank(usernameToUpdate, "Trainer update", "username", "Trainer username is required for the update");
-        requirePresent(updatedTrainer, "Trainer update", "request", "Trainer update request is required");
-        return trainerService.updateTrainer(usernameToUpdate, updatedTrainer);
-    }
-
-    public Trainer changePasswordOfTrainer(String username, String password, String usernameToChange, String newPassword) {
-        requireAuthentication(username, password);
-        return trainerService.changePassword(usernameToChange, newPassword);
-    }
-
-    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange) {
-        requireAuthentication(username, password);
-        return trainerService.changeActiveStatus(usernameToChange);
-    }
-
-
 
     public Training getTraining(String username, String password, long id) {
         requireAuthentication(username, password);
         return trainingService.getTraining(id);
-    }
-
-    public List<Trainee2Trainer> getAllTrainersFromTrainee(String username, String password, String traineeUsername){
-        requireAuthentication(username,password);
-        requireNonBlank(traineeUsername,"Get Trainers","username","Username is required");
-        return traineeService.getAllTrainersFromTrainee(traineeUsername);
     }
 
     private void requireAuthentication(String username, String password) {
