@@ -42,7 +42,7 @@ public class TrainingController {
                     description = "All fields are required. Use yyyy-MM-dd for date and a positive integer for duration.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = RegisterTrainingRequest.class),
-                            examples = @ExampleObject(value = "{\"traineeUsername\":\"Alex.Morgan\",\"trainerUsername\":\"Taylor.Reed\",\"name\":\"Morning yoga\",\"type\":\"Yoga\",\"date\":\"2026-12-02\",\"duration\":60}"))))
+                            examples = @ExampleObject(value = "{\"traineeUsername\":\"Paul.McCartney\",\"trainerUsername\":\"Liam.Gallagher\",\"name\":\"Morning yoga\",\"type\":\"Yoga\",\"date\":\"2026-12-02\",\"duration\":60}"))))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Training created.",
                     content = @Content),

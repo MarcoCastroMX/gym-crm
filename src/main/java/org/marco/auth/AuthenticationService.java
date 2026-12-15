@@ -16,7 +16,9 @@ public class AuthenticationService {
 
     public boolean authorize(String username, String password){
         Optional<User> user = userDao.findByUsername(username);
-        boolean authorized = user.map(value -> value.getPassword().equals(password)).orElse(false);
+        boolean authorized = user.filter(User::isActive)
+                .map(activeUser -> activeUser.getPassword().equals(password))
+                .orElse(false);
         if (authorized) {
             LOGGER.debug("Credentials validated");
         } else {

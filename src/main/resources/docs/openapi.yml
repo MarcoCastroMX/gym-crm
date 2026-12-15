@@ -1,0 +1,1150 @@
+openapi: "3.0.4"
+info:
+  title: "Gym CRM API"
+  version: "1.0"
+  description: "Manage trainee and trainer accounts, trainer assignments, and training records."
+servers:
+  - url: ".."
+    description: "Current application"
+security:
+  - basicAuth: []
+tags:
+  - name: "Trainees"
+    description: "Register and manage trainee profiles, trainer assignments, and training history."
+  - name: "Trainers"
+    description: "Register and manage trainer profiles and view their training history."
+  - name: "Trainings"
+    description: "Create training records for trainees and trainers."
+  - name: "Training types"
+    description: "Browse the training types available in the catalog."
+  - name: "Accounts"
+    description: "Verify account credentials and update the current account's password."
+paths:
+  "/trainees":
+    post:
+      operationId: "registerTrainee"
+      tags:
+        - "Trainees"
+      summary: "Register a trainee"
+      description: "Creates a trainee account with generated credentials. The Location header identifies the new profile."
+      security: []
+      requestBody:
+        required: true
+        description: "First and last names are required. Date of birth (yyyy-MM-dd) and address are optional."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegisterTraineeRequest"
+            example:
+              firstName: "Paul"
+              lastName: "McCartney"
+              dateOfBirth: "1998-04-12"
+              address: "100 Example Avenue"
+      responses:
+        "201":
+          description: "Trainee account created."
+          headers:
+            Location:
+              description: "URI of the new profile."
+              schema:
+                type: "string"
+                format: "uri"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "400":
+          description: "The names are missing or the date of birth is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainees/{username}":
+    get:
+      operationId: "getTraineeProfile"
+      tags:
+        - "Trainees"
+      summary: "Get a trainee profile"
+      description: "Returns the trainee's profile and assigned trainers."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      responses:
+        "200":
+          description: "Trainee profile retrieved."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TraineeProfileResponse"
+        "400":
+          description: "The username is blank."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    put:
+      operationId: "updateTraineeProfile"
+      tags:
+        - "Trainees"
+      summary: "Update a trainee profile"
+      description: "Updates the trainee's profile and returns the updated details with the assigned trainers."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      requestBody:
+        required: true
+        description: "First name, last name, and isActive are required. Date of birth (yyyy-MM-dd) and address are optional."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateTraineeRequest"
+            example:
+              firstName: "Paul"
+              lastName: "McCartney"
+              isActive: true
+      responses:
+        "200":
+          description: "Updated trainee profile returned."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateTraineeProfileResponse"
+        "400":
+          description: "The request body or a profile field is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      operationId: "deleteTraineeProfile"
+      tags:
+        - "Trainees"
+      summary: "Delete a trainee profile"
+      description: "Permanently deletes the trainee account, its training records, and its trainer assignments."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      responses:
+        "200":
+          description: "Trainee deleted."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      operationId: "setTraineeActiveStatus"
+      tags:
+        - "Trainees"
+      summary: "Set a trainee's active status"
+      description: "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      requestBody:
+        required: true
+        description: "The isActive boolean is required."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ChangeStatusRequest"
+            example:
+              isActive: false
+      responses:
+        "200":
+          description: "Active status set."
+        "400":
+          description: "The request body or active status is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainees/{username}/available-trainers":
+    get:
+      operationId: "listAvailableTrainers"
+      tags:
+        - "Trainees"
+      summary: "List available trainers for a trainee"
+      description: "Returns active trainers who are not assigned to the trainee."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      responses:
+        "200":
+          description: "Available trainers retrieved."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/TrainersListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainees/{username}/trainers":
+    put:
+      operationId: "replaceTraineeTrainers"
+      tags:
+        - "Trainees"
+      summary: "Replace a trainee's trainer assignments"
+      description: "Replaces the assigned trainers with the supplied list. Send an empty usernames array to clear all assignments."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+      requestBody:
+        required: true
+        description: "The usernames array is required. Each username must be nonblank."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TrainersListRequest"
+            example:
+              usernames:
+                - "Liam.Gallagher"
+      responses:
+        "200":
+          description: "Updated trainer assignments returned."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/TrainersListResponse"
+        "400":
+          description: "The usernames list is missing or contains an invalid value."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee or a requested trainer does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "A requested trainer is inactive."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainees/{username}/trainings":
+    get:
+      operationId: "listTraineeTrainings"
+      tags:
+        - "Trainees"
+      summary: "List a trainee's trainings"
+      description: "Returns trainings that match the optional date range, trainer name, and training type filters."
+      parameters:
+        - $ref: "#/components/parameters/TraineeUsername"
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/TrainerName"
+        - $ref: "#/components/parameters/TrainingType"
+      responses:
+        "200":
+          description: "Trainee trainings retrieved."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/TraineeTrainingsListResponse"
+        "400":
+          description: "A date filter is invalid or the start date follows the end date."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee or the requested training type does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainers":
+    post:
+      operationId: "registerTrainer"
+      tags:
+        - "Trainers"
+      summary: "Register a trainer"
+      description: "Creates a trainer account with generated credentials. The Location header identifies the new profile."
+      security: []
+      requestBody:
+        required: true
+        description: "A first name, last name, and specialization from the training type catalog are required."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegisterTrainerRequest"
+            example:
+              firstName: "Liam"
+              lastName: "Gallagher"
+              specialization: "yoga"
+      responses:
+        "201":
+          description: "Trainer account created."
+          headers:
+            Location:
+              description: "URI of the new profile."
+              schema:
+                type: "string"
+                format: "uri"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "400":
+          description: "A required registration field is missing or invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "The requested specialization does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainers/{username}":
+    get:
+      operationId: "getTrainerProfile"
+      tags:
+        - "Trainers"
+      summary: "Get a trainer profile"
+      description: "Returns the trainer's profile, specialization, and assigned trainees."
+      parameters:
+        - $ref: "#/components/parameters/TrainerUsername"
+      responses:
+        "200":
+          description: "Trainer profile retrieved."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TrainerProfileResponse"
+        "400":
+          description: "The username is blank."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainer does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    put:
+      operationId: "updateTrainerProfile"
+      tags:
+        - "Trainers"
+      summary: "Update a trainer profile"
+      description: "Updates the trainer's name and active status. Specialization is read-only and retains its existing value."
+      parameters:
+        - $ref: "#/components/parameters/TrainerUsername"
+      requestBody:
+        required: true
+        description: "First name, last name, and isActive are required. Omit specialization because this operation does not change it."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateTrainerRequest"
+            example:
+              firstName: "Liam"
+              lastName: "Gallagher"
+              isActive: true
+      responses:
+        "200":
+          description: "Updated trainer profile returned."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateTrainerProfileResponse"
+        "400":
+          description: "The request body or a profile field is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainer does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      operationId: "setTrainerActiveStatus"
+      tags:
+        - "Trainers"
+      summary: "Set a trainer's active status"
+      description: "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged."
+      parameters:
+        - $ref: "#/components/parameters/TrainerUsername"
+      requestBody:
+        required: true
+        description: "The isActive boolean is required."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ChangeStatusRequest"
+            example:
+              isActive: false
+      responses:
+        "200":
+          description: "Active status set."
+        "400":
+          description: "The request body or active status is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainer does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainers/{username}/trainings":
+    get:
+      operationId: "listTrainerTrainings"
+      tags:
+        - "Trainers"
+      summary: "List a trainer's trainings"
+      description: "Returns trainings that match the optional date range and trainee name filters."
+      parameters:
+        - $ref: "#/components/parameters/TrainerUsername"
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/TraineeName"
+      responses:
+        "200":
+          description: "Trainer trainings retrieved."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/TrainerTrainingListResponse"
+        "400":
+          description: "A date filter is invalid or the start date follows the end date."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainer does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/trainings":
+    post:
+      operationId: "createTraining"
+      tags:
+        - "Trainings"
+      summary: "Create a training"
+      description: "Records a training for the specified trainee and trainer."
+      requestBody:
+        required: true
+        description: "All fields are required. Use yyyy-MM-dd for date and a positive integer for duration."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegisterTrainingRequest"
+            example:
+              traineeUsername: "Paul.McCartney"
+              trainerUsername: "Liam.Gallagher"
+              name: "Morning yoga"
+              type: "yoga"
+              date: "2026-12-02"
+              duration: 60
+      responses:
+        "200":
+          description: "Training created."
+        "400":
+          description: "The request body, training date, or duration is invalid."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "Request validation failed"
+                errors:
+                  - field: "type"
+                    message: "Training type must not be blank"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The trainee, trainer, or training type does not exist."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/types":
+    get:
+      operationId: "listTrainingTypes"
+      tags:
+        - "Training types"
+      summary: "List training types"
+      description: "Returns the IDs and names in the training type catalog. An empty catalog returns an empty array."
+      responses:
+        "200":
+          description: "Training types retrieved."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/TrainingType"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/login":
+    get:
+      operationId: "verifyCredentials"
+      tags:
+        - "Accounts"
+      summary: "Verify account credentials"
+      description: "Checks the username and password supplied through HTTP Basic authentication."
+      responses:
+        "200":
+          description: "Credentials verified."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/users/me/password":
+    put:
+      operationId: "changePassword"
+      tags:
+        - "Accounts"
+      summary: "Change the current user's password"
+      description: "Updates the password for the authenticated account. Supply the current password through HTTP Basic authentication."
+      requestBody:
+        required: true
+        description: "The newPassword field must be nonblank."
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PasswordChangeRequest"
+            example:
+              newPassword: "ExamplePass42"
+      responses:
+        "200":
+          description: "Password changed."
+        "400":
+          description: "The request body is invalid or the new password is missing or blank."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The authenticated account could not be found."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  securitySchemes:
+    basicAuth:
+      type: "http"
+      scheme: "basic"
+      description: "Authenticate with the username and password of an active account."
+  parameters:
+    TraineeUsername:
+      name: "username"
+      in: "path"
+      description: "Username of the trainee."
+      required: true
+      schema:
+        type: "string"
+      example: "Paul.McCartney"
+    TrainerUsername:
+      name: "username"
+      in: "path"
+      description: "Username of the trainer."
+      required: true
+      schema:
+        type: "string"
+      example: "Liam.Gallagher"
+    FromDate:
+      name: "from"
+      in: "query"
+      description: "Start date (inclusive)."
+      required: false
+      schema:
+        type: "string"
+        format: "date"
+      example: "2026-12-01"
+    ToDate:
+      name: "to"
+      in: "query"
+      description: "End date (inclusive)."
+      required: false
+      schema:
+        type: "string"
+        format: "date"
+      example: "2026-12-31"
+    TrainerName:
+      name: "trainerName"
+      in: "query"
+      description: "Filter by trainer name."
+      required: false
+      schema:
+        type: "string"
+      example: "Liam Gallagher"
+    TraineeName:
+      name: "traineeName"
+      in: "query"
+      description: "Filter by trainee name."
+      required: false
+      schema:
+        type: "string"
+      example: "Paul McCartney"
+    TrainingType:
+      name: "trainingType"
+      in: "query"
+      description: "Filter by training type name."
+      required: false
+      schema:
+        type: "string"
+      example: "yoga"
+  responses:
+    Unauthorized:
+      description: "Missing or invalid credentials."
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+          example:
+            type: "about:blank"
+            title: "Unauthorized"
+            status: 401
+            detail: "Invalid credentials"
+      headers:
+        WWW-Authenticate:
+          description: "HTTP Basic authentication challenge."
+          schema:
+            type: "string"
+          example: "Basic realm=\"gym-crm\""
+    InternalServerError:
+      description: "An unexpected error occurred."
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+          example:
+            type: "about:blank"
+            title: "Internal Server Error"
+            status: 500
+            detail: "An unexpected error occurred"
+  schemas:
+    RegisterTraineeRequest:
+      type: "object"
+      required:
+        - "firstName"
+        - "lastName"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        dateOfBirth:
+          type: "string"
+          description: "Date of birth."
+          format: "date"
+          nullable: true
+        address:
+          type: "string"
+          description: "Mailing address."
+          nullable: true
+    RegisterTrainerRequest:
+      type: "object"
+      required:
+        - "firstName"
+        - "lastName"
+        - "specialization"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        specialization:
+          type: "string"
+          description: "Name of a training type in the catalog."
+          minLength: 1
+          pattern: "\\S"
+          example: "yoga"
+    UpdateTraineeRequest:
+      type: "object"
+      required:
+        - "firstName"
+        - "lastName"
+        - "isActive"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        dateOfBirth:
+          type: "string"
+          description: "Date of birth."
+          format: "date"
+          nullable: true
+        address:
+          type: "string"
+          description: "Mailing address."
+          nullable: true
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+    UpdateTrainerRequest:
+      type: "object"
+      required:
+        - "firstName"
+        - "lastName"
+        - "isActive"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        specialization:
+          allOf:
+            - $ref: "#/components/schemas/TrainingType"
+          readOnly: true
+          description: "The trainer's existing specialization."
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+    TrainersListRequest:
+      type: "object"
+      required:
+        - "usernames"
+      properties:
+        usernames:
+          type: "array"
+          description: "Trainer usernames. Send an empty array to clear assignments."
+          items:
+            type: "string"
+            description: "Username of an active trainer."
+            minLength: 1
+            pattern: "\\S"
+    ChangeStatusRequest:
+      type: "object"
+      required:
+        - "isActive"
+      properties:
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+    PasswordChangeRequest:
+      type: "object"
+      required:
+        - "newPassword"
+      properties:
+        newPassword:
+          type: "string"
+          description: "New account password."
+          format: "password"
+          minLength: 1
+          pattern: "\\S"
+          writeOnly: true
+    RegisterTrainingRequest:
+      type: "object"
+      required:
+        - "traineeUsername"
+        - "trainerUsername"
+        - "name"
+        - "type"
+        - "date"
+        - "duration"
+      properties:
+        traineeUsername:
+          type: "string"
+          description: "Username of the trainee."
+          minLength: 1
+          pattern: "\\S"
+        trainerUsername:
+          type: "string"
+          description: "Username of the trainer."
+          minLength: 1
+          pattern: "\\S"
+        name:
+          type: "string"
+          description: "Training name."
+          minLength: 1
+          pattern: "\\S"
+        type:
+          type: "string"
+          description: "Name of a training type in the catalog."
+          minLength: 1
+          pattern: "\\S"
+        date:
+          type: "string"
+          description: "Training date."
+          format: "date"
+        duration:
+          type: "integer"
+          description: "Training duration."
+          minimum: 1
+    UserProfileResponse:
+      type: "object"
+      required:
+        - "username"
+        - "password"
+      properties:
+        username:
+          type: "string"
+          description: "Generated account username."
+          minLength: 1
+          pattern: "\\S"
+        password:
+          type: "string"
+          description: "Generated account password."
+          format: "password"
+    TraineeProfileResponse:
+      type: "object"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        dateOfBirth:
+          type: "string"
+          description: "Date of birth."
+          format: "date"
+          nullable: true
+        address:
+          type: "string"
+          description: "Mailing address."
+          nullable: true
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+        trainers:
+          type: "array"
+          description: "Assigned trainers."
+          items:
+            $ref: "#/components/schemas/TrainersListResponse"
+    UpdateTraineeProfileResponse:
+      type: "object"
+      properties:
+        username:
+          type: "string"
+          description: "Account username."
+          minLength: 1
+          pattern: "\\S"
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        dateOfBirth:
+          type: "string"
+          description: "Date of birth."
+          format: "date"
+          nullable: true
+        address:
+          type: "string"
+          description: "Mailing address."
+          nullable: true
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+        trainers:
+          type: "array"
+          description: "Assigned trainers."
+          items:
+            $ref: "#/components/schemas/TrainersListResponse"
+    TrainerProfileResponse:
+      type: "object"
+      properties:
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        specializacion:
+          $ref: "#/components/schemas/TrainingType"
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+        trainees:
+          type: "array"
+          description: "Assigned trainees."
+          items:
+            $ref: "#/components/schemas/TraineesListResponse"
+    UpdateTrainerProfileResponse:
+      type: "object"
+      properties:
+        username:
+          type: "string"
+          description: "Account username."
+          minLength: 1
+          pattern: "\\S"
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        specialization:
+          $ref: "#/components/schemas/TrainingType"
+        isActive:
+          type: "boolean"
+          description: "Whether the profile is active."
+        trainees:
+          type: "array"
+          description: "Assigned trainees."
+          items:
+            $ref: "#/components/schemas/TraineesListResponse"
+    TrainersListResponse:
+      type: "object"
+      properties:
+        username:
+          type: "string"
+          description: "Account username."
+          minLength: 1
+          pattern: "\\S"
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+        specialization:
+          $ref: "#/components/schemas/TrainingType"
+    TraineesListResponse:
+      type: "object"
+      properties:
+        username:
+          type: "string"
+          description: "Account username."
+          minLength: 1
+          pattern: "\\S"
+        firstName:
+          type: "string"
+          description: "First name."
+          minLength: 1
+          pattern: "\\S"
+        lastName:
+          type: "string"
+          description: "Last name."
+          minLength: 1
+          pattern: "\\S"
+    TrainingType:
+      type: "object"
+      required:
+        - "id"
+        - "name"
+      properties:
+        id:
+          type: "integer"
+          description: "Catalog identifier."
+          format: "int64"
+          example: 2
+        name:
+          type: "string"
+          description: "Catalog name."
+          example: "yoga"
+    TraineeTrainingsListResponse:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Training name."
+        date:
+          type: "string"
+          description: "Training date."
+          format: "date"
+        type:
+          $ref: "#/components/schemas/TrainingType"
+        duration:
+          type: "integer"
+          description: "Training duration."
+          minimum: 1
+        trainer:
+          type: "string"
+          description: "Full name of the trainer."
+    TrainerTrainingListResponse:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Training name."
+        date:
+          type: "string"
+          description: "Training date."
+          format: "date"
+        type:
+          $ref: "#/components/schemas/TrainingType"
+        duration:
+          type: "integer"
+          description: "Training duration."
+          minimum: 1
+        trainee:
+          type: "string"
+          description: "Full name of the trainee."
+    ProblemDetail:
+      type: "object"
+      required:
+        - "title"
+        - "status"
+        - "detail"
+      properties:
+        type:
+          type: "string"
+          description: "URI identifying the problem type."
+          format: "uri"
+          example: "about:blank"
+        title:
+          type: "string"
+          description: "Summary of the problem."
+        status:
+          type: "integer"
+          description: "HTTP response status code."
+        detail:
+          type: "string"
+          description: "Explanation of this occurrence."
+        instance:
+          type: "string"
+          description: "URI identifying this occurrence, when available."
+          format: "uri-reference"
+        errors:
+          type: "array"
+          description: "Field violations, when request validation fails."
+          items:
+            type: "object"
+            required:
+              - "field"
+              - "message"
+            properties:
+              field:
+                type: "string"
+                description: "Name or path of the invalid field."
+              message:
+                type: "string"
+                description: "Validation message."

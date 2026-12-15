@@ -53,7 +53,7 @@ public class TraineeController {
                     description = "First and last names are required. Date of birth (yyyy-MM-dd) and address are optional.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = RegisterTraineeRequest.class),
-                            examples = @ExampleObject(value = "{\"firstName\":\"Alex\",\"lastName\":\"Morgan\",\"dateOfBirth\":\"1998-04-12\",\"address\":\"100 Example Avenue\"}"))))
+                            examples = @ExampleObject(value = "{\"firstName\":\"Paul\",\"lastName\":\"McCartney\",\"dateOfBirth\":\"1998-04-12\",\"address\":\"100 Example Avenue\"}"))))
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Account created.",
                     headers = @Header(name = "Location", description = "URI of the new profile.",
@@ -108,7 +108,7 @@ public class TraineeController {
     public ResponseEntity<TraineeProfileResponse> getTrainee(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
         LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
@@ -134,7 +134,7 @@ public class TraineeController {
                     description = "First name, last name, and isActive are required. Date of birth (yyyy-MM-dd) and address are optional.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = UpdateTraineeRequest.class),
-                            examples = @ExampleObject(value = "{\"firstName\":\"Alex\",\"lastName\":\"Morgan\",\"isActive\":true}"))))
+                            examples = @ExampleObject(value = "{\"firstName\":\"Paul\",\"lastName\":\"McCartney\",\"isActive\":true}"))))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Updated trainee profile returned.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -158,7 +158,7 @@ public class TraineeController {
     public ResponseEntity<UpdateTraineeProfileResponse> updateTrainee(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody UpdateTraineeRequest traineeRequest){
 
@@ -200,7 +200,7 @@ public class TraineeController {
     public ResponseEntity<Void> deleteTrainee(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
         LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
@@ -232,7 +232,7 @@ public class TraineeController {
     public ResponseEntity<List<TrainersListResponse>> getAvailableTrainers(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
         LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
@@ -252,7 +252,7 @@ public class TraineeController {
                     description = "The usernames array is required. Each username must be nonblank.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = TrainersListRequest.class),
-                            examples = @ExampleObject(value = "{\"usernames\":[\"Taylor.Reed\"]}"))))
+                            examples = @ExampleObject(value = "{\"usernames\":[\"Liam.Gallagher\"]}"))))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Updated trainer assignments returned.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -279,7 +279,7 @@ public class TraineeController {
     public ResponseEntity<List<TrainersListResponse>> updateTraineesTrainerList(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody TrainersListRequest trainersListRequest){
 
@@ -317,13 +317,13 @@ public class TraineeController {
     public ResponseEntity<List<TraineeTrainingsListResponse>> getTrainingsFromTrainee(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Parameter(description = "Start date (inclusive).", example = "2026-12-01", schema = @Schema(type = "string", format = "date"))
             @RequestParam(value = "from",required = false) String from,
             @Parameter(description = "End date (inclusive).", example = "2026-12-31", schema = @Schema(type = "string", format = "date"))
             @RequestParam(value = "to",required = false) String to,
-            @Parameter(description = "Filter by trainer name.", example = "Taylor Reed")
+            @Parameter(description = "Filter by trainer name.", example = "Liam Gallagher")
             @RequestParam(value = "trainerName", required = false) String trainerName,
             @Parameter(description = "Filter by training type name.", example = "Yoga")
             @RequestParam(value = "trainingType", required = false) String trainingType){
@@ -368,7 +368,7 @@ public class TraineeController {
     public ResponseEntity<Void> changeActiveStatus(
             @Parameter(hidden = true)
             @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
-            @Parameter(description = "Username of the trainee.", required = true, example = "Alex.Morgan")
+            @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody ChangeStatusRequest request){
 

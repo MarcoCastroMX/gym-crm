@@ -58,6 +58,20 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void authorize_returnsFalse_whenInactiveUserSuppliesCorrectPassword() {
+        //Arrange
+        User user = new User("Paul", "McCartney", USERNAME, PASSWORD);
+        user.setActive(false);
+        when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+
+        //Act
+        boolean authorized = authenticationService.authorize(USERNAME, PASSWORD);
+
+        //Assert
+        assertFalse(authorized);
+    }
+
+    @Test
     void authorize_returnsFalse_whenUserDoesNotExist() {
         //Arrange
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
