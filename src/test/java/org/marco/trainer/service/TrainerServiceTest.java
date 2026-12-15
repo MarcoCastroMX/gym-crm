@@ -7,7 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.trainer.model.Trainer;
@@ -114,7 +114,7 @@ class TrainerServiceTest {
         //Arrange
         Trainer trainer = existingTrainer();
         TrainingType specialization = trainer.getSpecialization();
-        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", "Garcia");
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", "Garcia", new TrainingType("Yoga"), false);
         when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
 
         //Act
@@ -127,12 +127,13 @@ class TrainerServiceTest {
         assertEquals(USERNAME, result.getUser().getUsername());
         assertEquals(PASSWORD, result.getUser().getPassword());
         assertSame(specialization, result.getSpecialization());
+        assertEquals(false, result.getUser().isActive());
     }
 
     @Test
     void updateTrainer_throwsWhenUsernameDoesNotExist() {
         //Arrange
-        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", null);
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Anabel", "Lopez", null, true);
         when(trainerDao.findByUsername("unknown")).thenReturn(Optional.empty());
 
         //Act
@@ -144,7 +145,7 @@ class TrainerServiceTest {
 
     @ParameterizedTest
     @MethodSource("partialUpdates")
-    void updateTrainer_preservesFieldsWhenRequestValuesAreNull(
+    void updateTrainer_appliesNamesFromFullRequest(
             UpdateTrainerRequest request, String expectedFirstName, String expectedLastName) {
         //Arrange
         Trainer trainer = existingTrainer();
@@ -157,22 +158,6 @@ class TrainerServiceTest {
         assertSame(trainer, result);
         assertEquals(expectedFirstName, result.getUser().getFirstName());
         assertEquals(expectedLastName, result.getUser().getLastName());
-    }
-
-    @ParameterizedTest
-    @MethodSource("requestsWithBlankName")
-    void updateTrainer_whenNameIsBlank_rejectsUpdate(UpdateTrainerRequest request) {
-        //Arrange
-        Trainer trainer = existingTrainer();
-        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
-
-        //Act
-        Executable update = () -> trainerService.updateTrainer(USERNAME, request);
-
-        //Assert
-        assertThrows(IllegalArgumentException.class, update);
-        assertEquals("Ana", trainer.getUser().getFirstName());
-        assertEquals("Lopez", trainer.getUser().getLastName());
     }
 
     @Test
@@ -205,33 +190,26 @@ class TrainerServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void changeActiveStatus_flipsUsersActiveState(boolean initiallyActive) {
+    @CsvSource({"false, true", "true, false", "true, true", "false, false"})
+    void changeActiveStatus_setsRequestedState(boolean initiallyActive, boolean requestedState) {
         //Arrange
         Trainer trainer = existingTrainer();
         trainer.getUser().setActive(initiallyActive);
         when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainer));
 
         //Act
-        Trainer result = trainerService.changeActiveStatus(USERNAME);
+        Trainer result = trainerService.changeActiveStatus(USERNAME, requestedState);
 
         //Assert
         assertSame(trainer, result);
-        assertEquals(!initiallyActive, result.getUser().isActive());
+        assertEquals(requestedState, result.getUser().isActive());
     }
 
     private static Stream<Arguments> partialUpdates() {
         return Stream.of(
-                Arguments.of(new UpdateTrainerRequest("Anabel", null), "Anabel", "Lopez"),
-                Arguments.of(new UpdateTrainerRequest(null, "Garcia"), "Ana", "Garcia"),
-                Arguments.of(new UpdateTrainerRequest(null, null), "Ana", "Lopez")
-        );
-    }
-
-    private static Stream<UpdateTrainerRequest> requestsWithBlankName() {
-        return Stream.of(
-                new UpdateTrainerRequest("   ", null),
-                new UpdateTrainerRequest(null, "   ")
+                Arguments.of(new UpdateTrainerRequest("Anabel", "Lopez", null, true), "Anabel", "Lopez"),
+                Arguments.of(new UpdateTrainerRequest("Ana", "Garcia", null, true), "Ana", "Garcia"),
+                Arguments.of(new UpdateTrainerRequest("Ana", "Lopez", null, true), "Ana", "Lopez")
         );
     }
 

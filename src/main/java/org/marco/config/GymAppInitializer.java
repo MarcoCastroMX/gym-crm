@@ -1,7 +1,9 @@
 package org.marco.config;
 
+import jakarta.servlet.FilterRegistration;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRegistration;
+import org.marco.logging.TransactionLoggingFilter;
 import org.springframework.web.WebApplicationInitializer;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -20,5 +22,8 @@ public class GymAppInitializer implements WebApplicationInitializer {
         ServletRegistration.Dynamic registration = servletContext.addServlet("app", servlet);
         registration.setLoadOnStartup(1);
         registration.addMapping("/*");
+
+        FilterRegistration.Dynamic filter = servletContext.addFilter("transactionFilter", TransactionLoggingFilter.class);
+        filter.addMappingForUrlPatterns(null,false,"/*");
     }
 }

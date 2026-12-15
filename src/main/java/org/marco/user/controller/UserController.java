@@ -3,6 +3,7 @@ package org.marco.user.controller;
 import org.marco.GymFacade;
 import org.marco.auth.AuthenticationService;
 import org.marco.auth.AuthorizationExtractor;
+import org.marco.exception.AuthenticationException;
 import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.PasswordChangeRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,10 +23,9 @@ public class UserController {
         LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
 
         if(!auth.authorize(credentials.username(),credentials.password())){
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }else{
-            return new ResponseEntity<>(HttpStatus.OK);
+            throw new AuthenticationException();
         }
+        return ResponseEntity.ok().build();
     }
 
     @PutMapping("/users/me/password")

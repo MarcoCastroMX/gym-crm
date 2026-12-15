@@ -4,12 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.exception.InactiveTrainerException;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.model.Trainer;
@@ -28,7 +27,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -85,7 +83,7 @@ class TraineeServiceTest {
         //Arrange
         Trainee trainee = existingTrainee();
         LocalDate newDate = LocalDate.of(1998, 9, 23);
-        UpdateTraineeRequest request = new UpdateTraineeRequest("Elena", "Ruiz", newDate, "Zapopan");
+        UpdateTraineeRequest request = new UpdateTraineeRequest("Elena", "Ruiz", newDate, "Zapopan", false);
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
         //Act
@@ -95,6 +93,7 @@ class TraineeServiceTest {
         assertSame(trainee, result);
         assertEquals("Elena", result.getUser().getFirstName());
         assertEquals("Ruiz", result.getUser().getLastName());
+        assertEquals(false, result.getUser().isActive());
         assertEquals(newDate, result.getDateOfBirth());
         assertEquals("Zapopan", result.getAddress());
         assertEquals(USERNAME, result.getUser().getUsername());
@@ -105,7 +104,7 @@ class TraineeServiceTest {
     void updateTrainee_whenOnlyAddressIsProvided_preservesOtherFields() {
         //Arrange
         Trainee trainee = existingTrainee();
-        UpdateTraineeRequest request = new UpdateTraineeRequest(null, null, null, "Zapopan");
+        UpdateTraineeRequest request = new UpdateTraineeRequest("Ana", "Lopez", null, "Zapopan", true);
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
         //Act
@@ -117,6 +116,7 @@ class TraineeServiceTest {
         assertEquals("Ana", result.getUser().getFirstName());
         assertEquals("Lopez", result.getUser().getLastName());
         assertEquals(BIRTH_DATE, result.getDateOfBirth());
+        assertEquals(true, result.getUser().isActive());
         assertEquals(USERNAME, result.getUser().getUsername());
         assertEquals(PASSWORD, result.getUser().getPassword());
     }
@@ -124,7 +124,7 @@ class TraineeServiceTest {
     @Test
     void updateTrainee_whenUsernameDoesNotExist_throwsEntityNotFoundException() {
         //Arrange
-        UpdateTraineeRequest request = new UpdateTraineeRequest(null, null, null, "Zapopan");
+        UpdateTraineeRequest request = new UpdateTraineeRequest("Ana", "Lopez", null, "Zapopan", true);
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
         //Act
@@ -132,22 +132,6 @@ class TraineeServiceTest {
 
         //Assert
         assertThrows(EntityNotFoundException.class, update);
-    }
-
-    @ParameterizedTest(name = "{0} is blank")
-    @MethodSource("requestsWithBlankName")
-    void updateTrainee_whenNameIsBlank_rejectsUpdate(String field, UpdateTraineeRequest request) {
-        //Arrange
-        Trainee trainee = existingTrainee();
-        when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
-
-        //Act
-        Executable update = () -> traineeService.updateTrainee(USERNAME, request);
-
-        //Assert
-        assertThrows(IllegalArgumentException.class, update);
-        assertEquals("Ana", trainee.getUser().getFirstName());
-        assertEquals("Lopez", trainee.getUser().getLastName());
     }
 
     @Test
@@ -180,19 +164,19 @@ class TraineeServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void changeActiveStatus_togglesUsersActiveStatus(boolean initiallyActive) {
+    @CsvSource({"false, true", "true, false", "true, true", "false, false"})
+    void changeActiveStatus_setsRequestedState(boolean initiallyActive, boolean requestedState) {
         //Arrange
         Trainee trainee = existingTrainee();
         trainee.getUser().setActive(initiallyActive);
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
         //Act
-        Trainee result = traineeService.changeActiveStatus(USERNAME);
+        Trainee result = traineeService.changeActiveStatus(USERNAME, requestedState);
 
         //Assert
         assertSame(trainee, result);
-        assertEquals(!initiallyActive, result.getUser().isActive());
+        assertEquals(requestedState, result.getUser().isActive());
     }
 
     @Test
@@ -309,7 +293,7 @@ class TraineeServiceTest {
                 .thenReturn(List.of(new Trainee2Trainer(trainee, first), new Trainee2Trainer(trainee, second)));
 
         //Act
-        List<Trainer> result = traineeService.updateTrainersList(USERNAME, List.of(first, second));
+        List<Trainer> result = traineeService.updateTrainersList(USERNAME, List.of("Trainer.A", "Trainer.B"));
 
         //Assert
         assertEquals(List.of(first, second), result);
@@ -333,7 +317,7 @@ class TraineeServiceTest {
                 .thenReturn(List.of(removedAssignment, retainedAssignment));
 
         //Act
-        List<Trainer> result = traineeService.updateTrainersList(USERNAME, List.of(retained, added, added));
+        List<Trainer> result = traineeService.updateTrainersList(USERNAME, List.of("Trainer.B", "Trainer.C", "Trainer.C"));
 
         //Assert
         assertEquals(List.of(retained, added), result);
@@ -367,7 +351,7 @@ class TraineeServiceTest {
     @Test
     void updateTrainersList_whenNull_rejectsBeforeLookup() {
         //Arrange
-        List<Trainer> requestedTrainers = null;
+        List<String> requestedTrainers = null;
 
         //Act
         Executable update = () -> traineeService.updateTrainersList(USERNAME, requestedTrainers);
@@ -382,13 +366,12 @@ class TraineeServiceTest {
         //Arrange
         Trainee trainee = existingTrainee();
         Trainer valid = trainerWithUsername("Trainer.Valid");
-        Trainer missing = trainerWithUsername("Trainer.Missing");
         when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
         when(trainerDao.findByUsername("Trainer.Valid")).thenReturn(Optional.of(valid));
         when(trainerDao.findByUsername("Trainer.Missing")).thenReturn(Optional.empty());
 
         //Act
-        Executable update = () -> traineeService.updateTrainersList(USERNAME, List.of(valid, missing));
+        Executable update = () -> traineeService.updateTrainersList(USERNAME, List.of("Trainer.Valid", "Trainer.Missing"));
 
         //Assert
         assertThrows(EntityNotFoundException.class, update);
@@ -396,11 +379,20 @@ class TraineeServiceTest {
         verify(trainee2TrainerDao, never()).deleteTrainee2Trainer(any());
     }
 
-    private static Stream<Arguments> requestsWithBlankName() {
-        return Stream.of(
-                Arguments.of("firstName", new UpdateTraineeRequest("   ", null, null, null)),
-                Arguments.of("lastName", new UpdateTraineeRequest(null, "   ", null, null))
-        );
+    @Test
+    void updateTrainersList_whenTrainerIsInactive_leavesAssignmentsUntouched() {
+        Trainee trainee = existingTrainee();
+        Trainer active = trainerWithUsername("Trainer.Active");
+        Trainer inactive = trainerWithUsername("Trainer.Inactive");
+        inactive.getUser().setActive(false);
+        when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername("Trainer.Active")).thenReturn(Optional.of(active));
+        when(trainerDao.findByUsername("Trainer.Inactive")).thenReturn(Optional.of(inactive));
+
+        assertThrows(InactiveTrainerException.class, () ->
+                traineeService.updateTrainersList(USERNAME, List.of("Trainer.Active", "Trainer.Inactive")));
+
+        verifyNoInteractions(trainee2TrainerDao);
     }
 
     private Trainee existingTrainee() {

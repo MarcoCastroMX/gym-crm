@@ -2,6 +2,8 @@ package org.marco.user.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.marco.exception.EntityNotFoundException;
 import org.marco.user.model.User;
 import org.marco.user.repository.JpaUserDao;
 import org.marco.tools.PasswordGenerator;
@@ -11,12 +13,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,5 +78,35 @@ class UserServiceTest {
                 IllegalStateException.class,
                 () -> userService.createUser("Ana", "Lopez"));
         assertSame(expectedException, actualException);
+    }
+
+    @Test
+    void changeUserPassword_whenUserExists_updatesAndReturnsSameUser() {
+        //Arrange
+        User user = new User("Ana", "Lopez", "Ana.Lopez", "OldPass01");
+        when(userDao.findByUsername("Ana.Lopez")).thenReturn(Optional.of(user));
+
+        //Act
+        User result = userService.changeUserPassword("Ana.Lopez", "NewPass01");
+
+        //Assert
+        assertSame(user, result);
+        assertEquals("NewPass01", result.getPassword());
+        assertEquals("Ana.Lopez", result.getUsername());
+        verify(userDao).findByUsername("Ana.Lopez");
+    }
+
+    @Test
+    void changeUserPassword_whenUserDoesNotExist_throwsEntityNotFoundException() {
+        //Arrange
+        when(userDao.findByUsername("Ana.Lopez")).thenReturn(Optional.empty());
+
+        //Act
+        Executable change = () -> userService.changeUserPassword("Ana.Lopez", "NewPass01");
+
+        //Assert
+        assertThrows(EntityNotFoundException.class, change);
+        verify(userDao).findByUsername("Ana.Lopez");
+        verify(userDao, never()).save(any(User.class));
     }
 }
