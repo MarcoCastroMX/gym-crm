@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.marco.trainingType.service.TrainingTypeService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.DefaultApplicationArguments;
 
 import static org.mockito.Mockito.verify;
 
@@ -15,15 +16,11 @@ class GymDataInitializerTest {
     private TrainingTypeService trainingTypeService;
 
     @Test
-    void init_delegatesCatalogLoadingToServiceOnce() {
-        //Arrange
-        GymDataInitializer initializer = new GymDataInitializer();
-        initializer.setTrainingTypeService(trainingTypeService);
+    void run_delegatesCatalogLoadingToServiceOnce() {
+        GymDataInitializer initializer = new GymDataInitializer(trainingTypeService);
 
-        //Act
-        initializer.init();
+        initializer.run(new DefaultApplicationArguments());
 
-        //Assert
         verify(trainingTypeService).loadTrainingTypes();
     }
 }

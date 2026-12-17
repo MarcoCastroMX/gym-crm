@@ -1,6 +1,7 @@
 package org.marco.trainingType.service;
 
 import org.marco.trainingType.model.TrainingType;
+import org.marco.trainingType.model.TrainingTypeCatalog;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.trainingType.repository.TrainingTypeDao;
@@ -14,7 +15,6 @@ import java.util.Optional;
 @Service
 public class TrainingTypeService {
     private static final Logger LOGGER = LogManager.getLogger(TrainingTypeService.class);
-    private final List<String> trainingTyperNames = List.of("fitness","yoga","Zumba","stretching","resistance");
 
     private TrainingTypeDao trainingTypeDao;
 
@@ -22,7 +22,7 @@ public class TrainingTypeService {
     public void loadTrainingTypes(){
         int added = 0;
         int existing = 0;
-        for(String type :trainingTyperNames){
+        for (String type : TrainingTypeCatalog.REQUIRED_NAMES) {
             Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(type);
             if(trainingType.isEmpty()){
                 trainingTypeDao.createTrainingType(new TrainingType(type));

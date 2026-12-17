@@ -1,23 +1,21 @@
 package org.marco.config;
 
-import jakarta.annotation.PostConstruct;
 import org.marco.trainingType.service.TrainingTypeService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 @Component
-public class GymDataInitializer {
+public class GymDataInitializer implements ApplicationRunner {
 
-    private TrainingTypeService trainingTypeService;
+    private final TrainingTypeService trainingTypeService;
 
-    @PostConstruct
-    public void init(){
-        trainingTypeService.loadTrainingTypes();
-    }
-
-    @Autowired
-    public void setTrainingTypeService(TrainingTypeService trainingTypeService){
+    public GymDataInitializer(TrainingTypeService trainingTypeService) {
         this.trainingTypeService = trainingTypeService;
     }
-}
 
+    @Override
+    public void run(ApplicationArguments args) {
+        trainingTypeService.loadTrainingTypes();
+    }
+}
