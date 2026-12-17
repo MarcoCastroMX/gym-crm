@@ -3,6 +3,7 @@ package org.marco;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.auth.AuthenticationService;
+import org.marco.monitoring.metrics.TrainingMetrics;
 import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
@@ -38,16 +39,18 @@ public class GymFacade {
     private final TrainingTypeService trainingTypeService;
     private final UserService userService;
     private final AuthenticationService auth;
+    private final TrainingMetrics metrics;
 
     @Autowired
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService, TrainingTypeService trainingTypeService, UserService userService, AuthenticationService auth) {
+                     TrainingService trainingService, TrainingTypeService trainingTypeService, UserService userService, AuthenticationService auth, TrainingMetrics metrics) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
         this.trainingTypeService = trainingTypeService;
         this.userService = userService;
         this.auth = auth;
+        this.metrics = metrics;
     }
 
     public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address) {
@@ -132,8 +135,9 @@ public class GymFacade {
     public Training createTraining(String username, String password, RegisterTrainingRequest trainingRequest) {
         requireAuthentication(username, password);
         requirePresent(trainingRequest,"Training create","request","Training creation request is required");
-
-        return trainingService.createTraining(trainingRequest.traineeUsername(), trainingRequest.trainerUsername(), trainingRequest.name(), trainingRequest.type(), trainingRequest.date(), trainingRequest.duration());
+        Training training =  trainingService.createTraining(trainingRequest.traineeUsername(), trainingRequest.trainerUsername(), trainingRequest.name(), trainingRequest.type(), trainingRequest.date(), trainingRequest.duration());
+        metrics.recordTrainingCreated();
+        return training;
     }
 
     public List<Training> getTraineesTrainingList(String username, String password, String trainee, String from, String to, String trainerName, String trainingType) {
@@ -141,7 +145,9 @@ public class GymFacade {
         requirePresent(trainee, "Trainee training search", "username", "Trainee username is required");
         LocalDate fromDate = parseOptionalDate(from, "Trainee training search", "from");
         LocalDate toDate = parseOptionalDate(to, "Trainee training search", "to");
-        return trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType);
+
+        return metrics.timeTraineeTrainingHistory(() ->
+            trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType));
     }
 
     public List<Training> getTrainersTrainingList(String username, String password, String trainer, String from, String to, String traineeName) {

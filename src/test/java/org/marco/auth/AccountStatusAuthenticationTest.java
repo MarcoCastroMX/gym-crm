@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.marco.GymFacade;
 import org.marco.exception.GlobalExcepcionHandler;
+import org.marco.monitoring.metrics.TrainingMetrics;
 import org.marco.trainee.service.TraineeService;
 import org.marco.trainer.service.TrainerService;
 import org.marco.training.service.TrainingService;
@@ -79,7 +80,8 @@ class AccountStatusAuthenticationTest {
         auth.setUserDao(userDao);
         AuthorizationExtractor extractor = new AuthorizationExtractor();
         GymFacade facade = new GymFacade(mock(TraineeService.class), mock(TrainerService.class),
-                mock(TrainingService.class), trainingTypeService, mock(UserService.class), auth);
+                mock(TrainingService.class), trainingTypeService, mock(UserService.class), auth,
+                mock(TrainingMetrics.class));
 
         UserController userController = new UserController();
         userController.setAuthenticationService(auth);

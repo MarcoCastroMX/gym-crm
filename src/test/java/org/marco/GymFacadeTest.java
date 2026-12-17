@@ -1,5 +1,8 @@
 package org.marco;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -9,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.marco.auth.AuthenticationService;
+import org.marco.monitoring.metrics.TrainingMetrics;
 import org.marco.user.service.UserService;
 import org.marco.training.dto.RegisterTrainingRequest;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
@@ -25,7 +29,6 @@ import org.marco.training.model.Training;
 import org.marco.training.service.TrainingService;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.trainingType.service.TrainingTypeService;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -47,7 +50,21 @@ class GymFacadeTest {
     @Mock private TrainingService trainingService;
     @Mock private TrainingTypeService trainingTypeService;
     @Mock private UserService userService;
-    @InjectMocks private GymFacade gymFacade;
+
+    private SimpleMeterRegistry meterRegistry;
+    private GymFacade gymFacade;
+
+    @BeforeEach
+    void setUp() {
+        meterRegistry = new SimpleMeterRegistry();
+        gymFacade = new GymFacade(traineeService, trainerService, trainingService,
+                trainingTypeService, userService, auth, new TrainingMetrics(meterRegistry));
+    }
+
+    @AfterEach
+    void closeMeterRegistry() {
+        meterRegistry.close();
+    }
 
     @Test
     void createTrainee_convertsDateAndReturnsServiceResult() {
@@ -302,6 +319,7 @@ class GymFacadeTest {
         assertSame(training, result);
         verify(auth).authorize(USERNAME, PASSWORD);
         verify(trainingService).createTraining("Ana.Lopez", "Luis.Perez", "Morning yoga", "Yoga", date, 60);
+        assertEquals(1.0, meterRegistry.get("gym.trainings.created").counter().count());
     }
 
     @Test
@@ -532,6 +550,7 @@ class GymFacadeTest {
         assertThrows(IllegalArgumentException.class, () -> gymFacade.createTraining(USERNAME, PASSWORD, null));
 
         verifyNoInteractions(trainingService);
+        assertEquals(0.0, meterRegistry.get("gym.trainings.created").counter().count());
     }
 
     @ParameterizedTest
@@ -548,6 +567,7 @@ class GymFacadeTest {
         //Assert
         assertSame(expected, result);
         verify(trainingService).getTraineesTrainingList("trainee", expectedFrom, expectedTo, "Jorge", "yoga");
+        assertEquals(1L, meterRegistry.get("gym.trainee.training.history.duration").timer().count());
     }
 
     @ParameterizedTest
