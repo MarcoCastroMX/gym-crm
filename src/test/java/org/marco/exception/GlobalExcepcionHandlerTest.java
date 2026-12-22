@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.marco.GymFacade;
-import org.marco.auth.AuthorizationExtractor;
 import org.marco.trainee.controller.TraineeController;
 import org.marco.training.controller.TrainingController;
 import org.marco.trainingType.controller.TrainingTypeController;
@@ -23,8 +22,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,12 +36,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 @ExtendWith(MockitoExtension.class)
 class GlobalExcepcionHandlerTest {
-    private static final String USERNAME = "Test.Operator";
-    private static final String PASSWORD = "TestPass01";
     private static final String TRAINEE = "Ana.Lopez";
     private static final String TRAINER = "Luis.Perez";
-    private static final String AUTHORIZATION = "Basic " + Base64.getEncoder()
-            .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Mock
@@ -57,12 +50,10 @@ class GlobalExcepcionHandlerTest {
 
     @BeforeEach
     void setUp() {
-        AuthorizationExtractor extractor = new AuthorizationExtractor();
         TraineeController traineeController = new TraineeController();
         traineeController.setGymFacade(facade);
         TrainingController trainingController = new TrainingController();
         trainingController.setGymFacade(facade);
-        trainingController.setAuthorizationExtractor(extractor);
         TrainingTypeController trainingTypeController = new TrainingTypeController();
         trainingTypeController.setTrainingTypeService(trainingTypeService);
         mvc = standaloneSetup(traineeController, trainingController, trainingTypeController)
@@ -81,7 +72,6 @@ class GlobalExcepcionHandlerTest {
 
         //Act
         MvcResult result = mvc.perform(get("/trainees/{username}/trainings", TRAINEE)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
                 .param("from", from).param("to", to)).andReturn();
 
         //Assert
@@ -89,30 +79,18 @@ class GlobalExcepcionHandlerTest {
     }
 
     @Test
-    void invalidAuthorizationHeader_returnsUnauthorizedBeforeCallingFacade() throws Exception {
-        //Arrange
-        var request = post("/trainings").header(HttpHeaders.AUTHORIZATION, "Basic !!!")
-                .contentType(MediaType.APPLICATION_JSON).content(validTraining());
+    void trainingByAnotherAccount_returnsForbidden() throws Exception {
+        String detail = "You are not allowed to create this training.";
+        when(facade.createTraining(eq(TRAINEE), any())).thenThrow(new AuthorizationException(detail));
 
-        //Act
-        MvcResult result = mvc.perform(request).andReturn();
+        MvcResult result = mvc.perform(post("/trainings").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"traineeUsername":"Other.Trainee","trainerUsername":"Luis.Perez",
+                         "name":"Morning yoga","type":"yoga","date":"2026-12-02","duration":60}
+                        """)).andReturn();
 
-        //Assert
-        assertUnauthorized(result);
-        verifyNoInteractions(facade);
-    }
-
-    @Test
-    void credentialsRejectedByFacade_returnUnauthorized() throws Exception {
-        //Arrange
-        when(facade.createTraining(eq(USERNAME), eq(PASSWORD), any())).thenThrow(new AuthenticationException());
-
-        //Act
-        MvcResult result = mvc.perform(post("/trainings").header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
-                .contentType(MediaType.APPLICATION_JSON).content(validTraining())).andReturn();
-
-        //Assert
-        assertUnauthorized(result);
+        assertEquals(detail, assertProblem(result, 403, "Forbidden").path("detail").stringValue());
+        assertEquals(detail, result.getRequest().getAttribute("errorDetail"));
     }
 
     @Test
@@ -134,8 +112,7 @@ class GlobalExcepcionHandlerTest {
                 .thenThrow(new EntityNotFoundException("Trainee"));
 
         //Act
-        MvcResult result = mvc.perform(get("/trainees/{username}", TRAINEE)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+        MvcResult result = mvc.perform(get("/trainees/{username}", TRAINEE)).andReturn();
 
         //Assert
         assertEquals("Trainee not found", assertProblem(result, 404, "Not Found").path("detail").stringValue());
@@ -149,7 +126,6 @@ class GlobalExcepcionHandlerTest {
 
         //Act
         MvcResult result = mvc.perform(put("/trainees/{username}/trainers", TRAINEE)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"usernames":["Luis.Perez"]}
@@ -167,7 +143,7 @@ class GlobalExcepcionHandlerTest {
         when(trainingTypeService.getAllTrainingTypes()).thenThrow(new IllegalStateException(privateMessage));
 
         //Act
-        MvcResult result = mvc.perform(get("/types").header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+        MvcResult result = mvc.perform(get("/types")).andReturn();
 
         //Assert
         assertEquals("An unexpected error occurred",
@@ -185,7 +161,6 @@ class GlobalExcepcionHandlerTest {
 
         //Act
         MvcResult result = mvc.perform(post("/trainings")
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andReturn();
 
@@ -205,7 +180,6 @@ class GlobalExcepcionHandlerTest {
 
         //Act
         MvcResult result = mvc.perform(post("/trainings")
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andReturn();
 
@@ -230,18 +204,6 @@ class GlobalExcepcionHandlerTest {
         headers.add(HttpHeaders.ALLOW, result.getResponse().getHeader(HttpHeaders.ALLOW));
         assertTrue(headers.getAllow().contains(HttpMethod.POST));
         verifyNoInteractions(facade);
-    }
-
-    private static String validTraining() {
-        return """
-                {"traineeUsername":"Ana.Lopez","trainerUsername":"Luis.Perez",
-                 "name":"Morning yoga","type":"yoga","date":"2026-12-02","duration":60}
-                """;
-    }
-
-    private static void assertUnauthorized(MvcResult result) throws Exception {
-        assertEquals("Invalid credentials", assertProblem(result, 401, "Unauthorized").path("detail").stringValue());
-        assertEquals("Basic realm=\"gym-crm\"", result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE));
     }
 
     private static JsonNode assertProblem(MvcResult result, int status, String title) throws Exception {

@@ -52,6 +52,7 @@ public class SecurityConfig {
                 })
                 .oauth2ResourceServer(resourceServer ->
                         resourceServer.jwt(Customizer.withDefaults()))
+                .logout(AbstractHttpConfigurer::disable)
                 .build();
     }
 

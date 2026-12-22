@@ -305,23 +305,35 @@ class GymFacadeTest {
         verify(traineeService).updateTrainersList("Ana.Lopez", requested);
     }
 
-    @Test
-    void createTraining_delegatesRequestFieldsAndReturnsServiceResult() {
+    @ParameterizedTest
+    @ValueSource(strings = {"Ana.Lopez", "Luis.Perez"})
+    void createTraining_delegatesRequestFieldsAndReturnsServiceResult(String participant) {
         //Arrange
         LocalDate date = LocalDate.of(2026, 12, 2);
         Training training = new Training();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(trainingService.createTraining("Ana.Lopez", "Luis.Perez", "Morning yoga", "Yoga", date, 60)).thenReturn(training);
 
         //Act
-        Training result = gymFacade.createTraining(USERNAME, PASSWORD,
+        Training result = gymFacade.createTraining(participant,
                 new RegisterTrainingRequest("Ana.Lopez", "Luis.Perez", "Morning yoga", "Yoga", date, 60));
 
         //Assert
         assertSame(training, result);
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(trainingService).createTraining("Ana.Lopez", "Luis.Perez", "Morning yoga", "Yoga", date, 60);
         assertEquals(1.0, meterRegistry.get("gym.trainings.created").counter().count());
+    }
+
+    @Test
+    void createTraining_rejectsOtherAccountBeforeCreatingTraining() {
+        var request = new RegisterTrainingRequest("Ana.Lopez", "Luis.Perez", "Morning yoga", "Yoga",
+                LocalDate.of(2026, 12, 2), 60);
+
+        var exception = assertThrows(AuthorizationException.class,
+                () -> gymFacade.createTraining("Other.Account", request));
+
+        assertEquals("You are not allowed to create this training.", exception.getMessage());
+        verifyNoInteractions(trainingService);
+        assertEquals(0.0, meterRegistry.get("gym.trainings.created").counter().count());
     }
 
     @Test
@@ -340,31 +352,14 @@ class GymFacadeTest {
         verify(trainingService).getTraining(3L);
     }
 
-    @ParameterizedTest(name = "invalid credentials for protected operation {0}")
-    @MethodSource("protectedOperations")
-    void protectedOperations_rejectInvalidCredentials(String operation) {
-        //Arrange
+    @Test
+    void getTraining_rejectsInvalidCredentials() {
         when(auth.authorize(USERNAME, PASSWORD)).thenReturn(false);
 
-        //Act
-        Executable invocation = protectedCall(operation);
+        assertThrows(AuthenticationException.class, () -> gymFacade.getTraining(USERNAME, PASSWORD, 1L));
 
-        //Assert
-        assertThrows(AuthenticationException.class, invocation);
         verify(auth).authorize(USERNAME, PASSWORD);
-        verifyNoInteractions(traineeService, trainerService, trainingService, userService);
-    }
-
-    private static Stream<Arguments> protectedOperations() {
-        return Stream.of(Arguments.of("createTraining"), Arguments.of("getTraining"));
-    }
-
-    private Executable protectedCall(String operation) {
-        return switch (operation) {
-            case "createTraining" -> () -> gymFacade.createTraining(USERNAME, PASSWORD, null);
-            case "getTraining" -> () -> gymFacade.getTraining(USERNAME, PASSWORD, 1L);
-            default -> throw new IllegalArgumentException(operation);
-        };
+        verifyNoInteractions(trainingService);
     }
 
     @ParameterizedTest
@@ -523,9 +518,7 @@ class GymFacadeTest {
 
     @Test
     void createTraining_rejectsNullRequest() {
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-
-        assertThrows(IllegalArgumentException.class, () -> gymFacade.createTraining(USERNAME, PASSWORD, null));
+        assertThrows(IllegalArgumentException.class, () -> gymFacade.createTraining("Ana.Lopez", null));
 
         verifyNoInteractions(trainingService);
         assertEquals(0.0, meterRegistry.get("gym.trainings.created").counter().count());

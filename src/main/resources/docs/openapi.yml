@@ -547,11 +547,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainings":
     post:
+      security:
+        - bearerAuth: []
       operationId: "createTraining"
       tags:
         - "Trainings"
       summary: "Create a training"
-      description: "Records a training for the specified trainee and trainer."
+      description: "Records a training for the specified trainee and trainer. Either participant can create it."
       requestBody:
         required: true
         description: "All fields are required. Use yyyy-MM-dd for date and a positive integer for duration."
@@ -584,7 +586,9 @@ paths:
                   - field: "type"
                     message: "Training type must not be blank"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TrainingForbidden"
         "404":
           description: "The trainee, trainer, or training type does not exist."
           content:
@@ -740,6 +744,17 @@ components:
           schema:
             type: "string"
           example: "Bearer"
+    TrainingForbidden:
+      description: "Only a participant can create this training."
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+          example:
+            type: "about:blank"
+            title: "Forbidden"
+            status: 403
+            detail: "You are not allowed to create this training."
     ProfileForbidden:
       description: "The authenticated account does not own the requested profile."
       content:

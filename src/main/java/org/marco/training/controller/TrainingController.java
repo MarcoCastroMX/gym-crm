@@ -12,18 +12,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.marco.GymFacade;
-import org.marco.auth.AuthorizationExtractor;
 import org.marco.training.dto.RegisterTrainingRequest;
-import org.marco.training.model.Training;
-import org.marco.user.dto.LoginCredentials;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Trainings", description = "Create training records for trainees and trainers.")
@@ -31,12 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TrainingController {
 
     private GymFacade gymFacade;
-    private AuthorizationExtractor authorizationExtractor;
 
     @Operation(
             summary = "Create a training",
-            description = "Records a training for the specified trainee and trainer.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            description = "Records a training for the specified trainee and trainer. Either participant can create it.",
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "All fields are required. Use yyyy-MM-dd for date and a positive integer for duration.",
@@ -54,9 +50,10 @@ public class TrainingController {
                                      "detail":"Request validation failed",
                                      "errors":[{"field":"type","message":"Training type must not be blank"}]}
                                     """))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "Only a participant can create this training.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee, trainer, or training type does not exist.",
@@ -68,24 +65,17 @@ public class TrainingController {
     })
     @PostMapping("/trainings")
     public ResponseEntity<Void> createTraining(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody RegisterTrainingRequest trainingRequest){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-        Training training = gymFacade.createTraining(credentials.username(), credentials.password(), trainingRequest);
+        gymFacade.createTraining(jwt.getSubject(), trainingRequest);
 
-        return new ResponseEntity<>(HttpStatus.OK);
+        return ResponseEntity.ok().build();
     }
 
 
     @Autowired
     public void setGymFacade(GymFacade gymFacade){
         this.gymFacade = gymFacade;
-    }
-
-    @Autowired
-    public void setAuthorizationExtractor(AuthorizationExtractor authorizationExtractor){
-        this.authorizationExtractor = authorizationExtractor;
     }
 }

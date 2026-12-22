@@ -149,9 +149,13 @@ public class GymFacade {
         return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
     }
 
-    public Training createTraining(String username, String password, RegisterTrainingRequest trainingRequest) {
-        requireAuthentication(username, password);
+    public Training createTraining(String subject, RegisterTrainingRequest trainingRequest) {
         requirePresent(trainingRequest,"Training create","request","Training creation request is required");
+
+        if (!subject.equals(trainingRequest.traineeUsername()) && !subject.equals(trainingRequest.trainerUsername())) {
+            throw new AuthorizationException("You are not allowed to create this training.");
+        }
+
         Training training =  trainingService.createTraining(trainingRequest.traineeUsername(), trainingRequest.trainerUsername(), trainingRequest.name(), trainingRequest.type(), trainingRequest.date(), trainingRequest.duration());
         metrics.recordTrainingCreated();
         return training;

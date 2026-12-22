@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.marco.GymFacade;
 import org.marco.auth.AuthenticationService;
 import org.marco.auth.AuthorizationExtractor;
@@ -103,6 +105,16 @@ public class UserController {
 
         gymFacade.changeUserPassword(jwt.getSubject(),passwordChangeRequest.newPassword());
         return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> performLogout(
+          @AuthenticationPrincipal Jwt jwt,
+          HttpServletRequest request,
+          HttpServletResponse response
+    ){
+        userService.logout(jwt,request,response);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     @Autowired

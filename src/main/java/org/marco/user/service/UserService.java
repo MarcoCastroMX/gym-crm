@@ -1,8 +1,11 @@
 package org.marco.user.service;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.revokedToken.service.RevokedTokenService;
 import org.marco.user.dto.CreatedUser;
 import org.marco.user.model.User;
 import org.marco.user.repository.JpaUserDao;
@@ -12,17 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,7 +37,7 @@ public class UserService {
     private PasswordEncoder passwordEncoder;
     private AuthenticationManager authenticationManager;
     private JwtEncoder jwtEncoder;
-
+    private RevokedTokenService revokedTokenService;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -80,6 +83,19 @@ public class UserService {
         return jwtEncoder.encode(JwtEncoderParameters.from(header,claims)).getTokenValue();
     }
 
+    @Transactional
+    public void logout(Jwt jwt, HttpServletRequest request, HttpServletResponse response) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication != null && authentication.isAuthenticated()) {
+            new SecurityContextLogoutHandler().logout(request, response, authentication);
+
+            revokedTokenService.revokedToken(jwt.getId(), Date.from(jwt.getExpiresAt()));
+        } else {
+            throw new RuntimeException();
+        }
+    }
+
     @Autowired
     public void setUserDao(JpaUserDao userDao){
         this.userDao = userDao;
@@ -108,5 +124,10 @@ public class UserService {
     @Autowired
     public void setJwtEncoder(JwtEncoder jwtEncoder){
         this.jwtEncoder = jwtEncoder;
+    }
+
+    @Autowired
+    public void setRevokedTokenService(RevokedTokenService revokedTokenService){
+        this.revokedTokenService = revokedTokenService;
     }
 }
