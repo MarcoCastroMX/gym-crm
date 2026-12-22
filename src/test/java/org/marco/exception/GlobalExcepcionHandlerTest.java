@@ -117,7 +117,7 @@ class GlobalExcepcionHandlerTest {
 
     @Test
     void otherTrainee_returnsForbidden() throws Exception {
-        String detail = "You are not allowed to access this trainee profile.";
+        String detail = "You are not allowed to access this profile.";
         when(facade.getTraineeProfile(TRAINEE, "Other.Trainee"))
                 .thenThrow(new AuthorizationException(detail));
 

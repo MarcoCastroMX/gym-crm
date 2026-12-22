@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.marco.GymFacade;
-import org.marco.auth.AuthorizationExtractor;
 import org.marco.trainee.dto.TraineesListResponse;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
@@ -23,7 +22,6 @@ import org.marco.training.dto.TrainerTrainingListResponse;
 import org.marco.training.model.Training;
 import org.marco.user.dto.ChangeStatusRequest;
 import org.marco.user.dto.CreatedUser;
-import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -87,8 +85,8 @@ public class TrainerController {
 
     @Operation(
             summary = "Get a trainer profile",
-            description = "Returns the trainer's profile, specialization, and assigned trainees.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            description = "Returns the authenticated trainer's profile, specialization, and assigned trainees.",
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Trainer profile retrieved.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -96,9 +94,10 @@ public class TrainerController {
             @ApiResponse(responseCode = "400", description = "The username is blank.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainer profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainer does not exist.",
@@ -124,8 +123,8 @@ public class TrainerController {
 
     @Operation(
             summary = "Update a trainer profile",
-            description = "Updates the trainer's name and active status. Specialization is read-only and retains its existing value.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            description = "Updates the authenticated trainer's name and active status. Specialization is read-only. Deactivation ends access for that account.",
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "First name, last name, and isActive are required. Omit specialization because this operation does not change it.",
@@ -139,9 +138,10 @@ public class TrainerController {
             @ApiResponse(responseCode = "400", description = "The request body or a profile field is invalid.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainer profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainer does not exist.",
@@ -168,8 +168,8 @@ public class TrainerController {
 
     @Operation(
             summary = "List a trainer's trainings",
-            description = "Returns trainings that match the optional date range and trainee name filters.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            description = "Returns the authenticated trainer's trainings matching the optional date range and trainee name filters. Returns an empty list when no training matches.",
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Trainer trainings retrieved.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -177,9 +177,10 @@ public class TrainerController {
             @ApiResponse(responseCode = "400", description = "A date filter is invalid or the start date follows the end date.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainer profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainer does not exist.",
@@ -210,8 +211,8 @@ public class TrainerController {
 
     @Operation(
             summary = "Set a trainer's active status",
-            description = "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            description = "Sets the active status of the authenticated trainer. Deactivation ends access for that account.",
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "The isActive boolean is required.",
@@ -224,9 +225,10 @@ public class TrainerController {
             @ApiResponse(responseCode = "400", description = "The request body or active status is invalid.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainer profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainer does not exist.",

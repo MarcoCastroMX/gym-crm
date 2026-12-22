@@ -120,6 +120,7 @@ public class GymFacade {
         return new TrainerAndRelationsDTO(trainer,relations);
     }
 
+    @Transactional
     public TrainerAndRelationsDTO updateTrainerProfile(Jwt token, String usernameToUpdate, UpdateTrainerRequest newTrainer) {
         requireNonBlank(usernameToUpdate, "Trainer update", "username", "Trainer username is required for the update");
         requireAuthorization(token.getSubject(), usernameToUpdate);
@@ -191,6 +192,7 @@ public class GymFacade {
         return trainee;
     }
 
+    @Transactional
     public Trainer changeActiveStatusOfTrainer(Jwt token, String usernameToChange,Boolean newStatus) {
         requireAuthorization(token.getSubject(), usernameToChange);
         requirePresent(newStatus,"Change Trainer status","isActive","New active status is required");
@@ -243,7 +245,7 @@ public class GymFacade {
 
     private void requireAuthorization(String subject, String pathVariable){
         if(!subject.equals(pathVariable)){
-            throw new AuthorizationException("You are not allowed to access this trainee profile.");
+            throw new AuthorizationException("You are not allowed to access this profile.");
         }
     }
 }

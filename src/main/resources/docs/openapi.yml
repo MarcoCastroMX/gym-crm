@@ -88,7 +88,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -134,7 +134,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -159,7 +159,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -199,7 +199,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -231,7 +231,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -279,7 +279,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee or a requested trainer does not exist."
           content:
@@ -327,7 +327,7 @@ paths:
         "401":
           $ref: "#/components/responses/BearerUnauthorized"
         "403":
-          $ref: "#/components/responses/TraineeForbidden"
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainee or the requested training type does not exist."
           content:
@@ -384,11 +384,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainers/{username}":
     get:
+      security:
+        - bearerAuth: []
       operationId: "getTrainerProfile"
       tags:
         - "Trainers"
       summary: "Get a trainer profile"
-      description: "Returns the trainer's profile, specialization, and assigned trainees."
+      description: "Returns the authenticated trainer's profile, specialization, and assigned trainees."
       parameters:
         - $ref: "#/components/parameters/TrainerUsername"
       responses:
@@ -405,7 +407,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainer does not exist."
           content:
@@ -415,11 +419,13 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
     put:
+      security:
+        - bearerAuth: []
       operationId: "updateTrainerProfile"
       tags:
         - "Trainers"
       summary: "Update a trainer profile"
-      description: "Updates the trainer's name and active status. Specialization is read-only and retains its existing value."
+      description: "Updates the authenticated trainer's name and active status. Specialization is read-only. Deactivation ends access for that account."
       parameters:
         - $ref: "#/components/parameters/TrainerUsername"
       requestBody:
@@ -447,7 +453,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainer does not exist."
           content:
@@ -457,11 +465,13 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
     patch:
+      security:
+        - bearerAuth: []
       operationId: "setTrainerActiveStatus"
       tags:
         - "Trainers"
       summary: "Set a trainer's active status"
-      description: "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged."
+      description: "Sets the active status of the authenticated trainer. Deactivation ends access for that account."
       parameters:
         - $ref: "#/components/parameters/TrainerUsername"
       requestBody:
@@ -483,7 +493,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainer does not exist."
           content:
@@ -494,11 +506,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainers/{username}/trainings":
     get:
+      security:
+        - bearerAuth: []
       operationId: "listTrainerTrainings"
       tags:
         - "Trainers"
       summary: "List a trainer's trainings"
-      description: "Returns trainings that match the optional date range and trainee name filters."
+      description: "Returns the authenticated trainer's trainings matching the optional date range and trainee name filters. Returns an empty list when no training matches."
       parameters:
         - $ref: "#/components/parameters/TrainerUsername"
         - $ref: "#/components/parameters/FromDate"
@@ -520,7 +534,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProfileForbidden"
         "404":
           description: "The trainer does not exist."
           content:
@@ -724,8 +740,8 @@ components:
           schema:
             type: "string"
           example: "Bearer"
-    TraineeForbidden:
-      description: "The authenticated account does not own this trainee profile."
+    ProfileForbidden:
+      description: "The authenticated account does not own the requested profile."
       content:
         "application/problem+json":
           schema:
@@ -734,7 +750,7 @@ components:
             type: "about:blank"
             title: "Forbidden"
             status: 403
-            detail: "You are not allowed to access this trainee profile."
+            detail: "You are not allowed to access this profile."
     Unauthorized:
       description: "Missing or invalid credentials."
       content:
