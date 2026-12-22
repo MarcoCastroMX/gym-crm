@@ -30,6 +30,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -43,7 +45,6 @@ import java.util.List;
 public class TrainerController {
 
     private GymFacade gymFacade;
-    private AuthorizationExtractor authorizationExtractor;
 
     @Operation(
             summary = "Register a trainer",
@@ -109,14 +110,11 @@ public class TrainerController {
     })
     @GetMapping("/trainers/{username}")
     public ResponseEntity<TrainerProfileResponse> getTrainer(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainer.", required = true, example = "Liam.Gallagher")
             @PathVariable("username") String username){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-
-        TrainerAndRelationsDTO dto = gymFacade.getTrainerProfile(credentials.username(), credentials.password(),username);
+        TrainerAndRelationsDTO dto = gymFacade.getTrainerProfile(jwt.getSubject(),username);
 
         List<TraineesListResponse> traineesListResponses =  createTraineesListResponse(dto.relations());
 
@@ -155,15 +153,12 @@ public class TrainerController {
     })
     @PutMapping("/trainers/{username}")
     public ResponseEntity<UpdateTrainerProfileResponse> updateTrainer(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainer.", required = true, example = "Liam.Gallagher")
             @PathVariable("username") String username,
             @Valid @RequestBody UpdateTrainerRequest trainerRequest){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-
-        TrainerAndRelationsDTO dto = gymFacade.updateTrainerProfile(credentials.username(), credentials.password(),username,trainerRequest);
+        TrainerAndRelationsDTO dto = gymFacade.updateTrainerProfile(jwt,username,trainerRequest);
 
         List<TraineesListResponse> traineesListResponses =  createTraineesListResponse(dto.relations());
 
@@ -196,8 +191,7 @@ public class TrainerController {
     })
     @GetMapping("/trainers/{username}/trainings")
     public ResponseEntity<List<TrainerTrainingListResponse>> getTrainingFromTrainee(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainer.", required = true, example = "Liam.Gallagher")
             @PathVariable("username") String username,
             @Parameter(description = "Start date (inclusive).", example = "2026-12-01", schema = @Schema(type = "string", format = "date"))
@@ -207,8 +201,7 @@ public class TrainerController {
             @Parameter(description = "Filter by trainee name.", example = "Paul McCartney")
             @RequestParam(value = "traineeName", required = false) String traineeName){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-        List<Training> trainings = gymFacade.getTrainersTrainingList(credentials.username(), credentials.password(),username,from,to,traineeName);
+        List<Training> trainings = gymFacade.getTrainersTrainingList(jwt.getSubject(),username,from,to,traineeName);
 
         List<TrainerTrainingListResponse> response = createTrainingsListResponse(trainings);
 
@@ -245,14 +238,12 @@ public class TrainerController {
     })
     @PatchMapping("/trainers/{username}")
     public ResponseEntity<Void> changeActiveStatus(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainer.", required = true, example = "Liam.Gallagher")
             @PathVariable("username") String username,
             @Valid @RequestBody ChangeStatusRequest request){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-        gymFacade.changeActiveStatusOfTrainer(credentials.username(), credentials.password(),username,request.isActive());
+        gymFacade.changeActiveStatusOfTrainer(jwt,username,request.isActive());
 
         return new ResponseEntity<>(HttpStatus.OK);
     }
@@ -279,8 +270,4 @@ public class TrainerController {
         this.gymFacade = gymFacade;
     }
 
-    @Autowired
-    public void setAuthorizationExtractor(AuthorizationExtractor authorizationExtractor){
-        this.authorizationExtractor = authorizationExtractor;
-    }
 }

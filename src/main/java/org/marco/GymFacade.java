@@ -110,9 +110,9 @@ public class GymFacade {
         traineeService.deleteTrainee(usernameToDelete);
     }
 
-    public TrainerAndRelationsDTO getTrainerProfile(String username, String password, String usernameToSearch) {
-        requireAuthentication(username, password);
+    public TrainerAndRelationsDTO getTrainerProfile(String subject, String usernameToSearch) {
         requireNonBlank(usernameToSearch, "Trainer search", "username", "Trainer username is required for the search");
+        requireAuthorization(subject, usernameToSearch);
 
         Trainer trainer = trainerService.getTrainer(usernameToSearch);
         List<Trainee2Trainer> relations = trainerService.getAllTraineesFromTrainer(trainer);
@@ -120,12 +120,17 @@ public class GymFacade {
         return new TrainerAndRelationsDTO(trainer,relations);
     }
 
-    public TrainerAndRelationsDTO updateTrainerProfile(String username, String password, String usernameToUpdate, UpdateTrainerRequest newTrainer) {
-        requireAuthentication(username, password);
+    public TrainerAndRelationsDTO updateTrainerProfile(Jwt token, String usernameToUpdate, UpdateTrainerRequest newTrainer) {
         requireNonBlank(usernameToUpdate, "Trainer update", "username", "Trainer username is required for the update");
+        requireAuthorization(token.getSubject(), usernameToUpdate);
         requirePresent(newTrainer, "Trainer update", "request", "Trainer update request is required");
 
         Trainer trainer = trainerService.updateTrainer(usernameToUpdate, newTrainer);
+
+        if(!trainer.getUser().isActive()){
+            revokedTokenService.revokedToken(token.getId(), Date.from(token.getExpiresAt()));
+        }
+
         List<Trainee2Trainer> relations = trainerService.getAllTraineesFromTrainer(trainer);
 
         return new TrainerAndRelationsDTO(trainer,relations);
@@ -162,11 +167,13 @@ public class GymFacade {
             trainingService.getTraineesTrainingList(trainee, fromDate, toDate, trainerName, trainingType));
     }
 
-    public List<Training> getTrainersTrainingList(String username, String password, String trainer, String from, String to, String traineeName) {
-        requireAuthentication(username, password);
+    public List<Training> getTrainersTrainingList(String subject, String trainer, String from, String to, String traineeName) {
         requirePresent(trainer, "Trainer training search", "username", "Trainer username is required");
+        requireAuthorization(subject, trainer);
+
         LocalDate fromDate = parseOptionalDate(from, "Trainer training search", "from");
         LocalDate toDate = parseOptionalDate(to, "Trainer training search", "to");
+
         return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
     }
 
@@ -184,10 +191,17 @@ public class GymFacade {
         return trainee;
     }
 
-    public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange,Boolean newStatus) {
-        requireAuthentication(username, password);
+    public Trainer changeActiveStatusOfTrainer(Jwt token, String usernameToChange,Boolean newStatus) {
+        requireAuthorization(token.getSubject(), usernameToChange);
         requirePresent(newStatus,"Change Trainer status","isActive","New active status is required");
-        return trainerService.changeActiveStatus(usernameToChange,newStatus);
+
+        Trainer trainer = trainerService.changeActiveStatus(usernameToChange,newStatus);
+
+        if(!trainer.getUser().isActive()){
+            revokedTokenService.revokedToken(token.getId(), Date.from(token.getExpiresAt()));
+        }
+
+        return trainer;
     }
 
     public Training getTraining(String username, String password, long id) {
