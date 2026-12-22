@@ -15,21 +15,34 @@ import org.marco.auth.AuthenticationService;
 import org.marco.auth.AuthorizationExtractor;
 import org.marco.exception.AuthenticationException;
 import org.marco.user.dto.LoginCredentials;
+import org.marco.user.dto.LoginResponse;
 import org.marco.user.dto.PasswordChangeRequest;
+import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 
 @Tag(name = "Accounts", description = "Verify account credentials and update the current account's password.")
 @RestController
 public class UserController {
 
     private GymFacade gymFacade;
-    private AuthenticationService auth;
-    private AuthorizationExtractor authorizationExtractor;
+    private UserService userService;
 
     @Operation(
             summary = "Verify account credentials",
@@ -47,16 +60,12 @@ public class UserController {
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @GetMapping("/login")
-    public ResponseEntity<Void> login(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization){
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(
+            @RequestBody LoginCredentials loginCredentials){
 
-        if(!auth.authorize(credentials.username(),credentials.password())){
-            throw new AuthenticationException();
-        }
-        return ResponseEntity.ok().build();
+        String token = userService.login(loginCredentials.username(),loginCredentials.password());
+        return ResponseEntity.ok(new LoginResponse(token));
     }
 
     @Operation(
@@ -89,12 +98,10 @@ public class UserController {
     })
     @PutMapping("/users/me/password")
     public ResponseEntity<Void> changePassword(
-            @Parameter(hidden = true)
-            @RequestHeader(name = "Authorization", defaultValue = "") String authorization,
+            @AuthenticationPrincipal Jwt jwt,
             @RequestBody PasswordChangeRequest passwordChangeRequest){
 
-        LoginCredentials credentials = authorizationExtractor.extractAuthorization(authorization);
-        gymFacade.changeUserPassword(credentials.username(),credentials.password(),passwordChangeRequest.newPassword());
+        gymFacade.changeUserPassword(jwt.getSubject(),passwordChangeRequest.newPassword());
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
@@ -104,13 +111,9 @@ public class UserController {
     }
 
     @Autowired
-    public void setAuthorizationExtractor(AuthorizationExtractor authorizationExtractor){
-        this.authorizationExtractor = authorizationExtractor;
+    public void setUserService(UserService userService){
+        this.userService = userService;
     }
 
-    @Autowired
-    public void setAuthenticationService(AuthenticationService auth){
-        this.auth = auth;
-    }
 
 }

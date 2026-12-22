@@ -8,6 +8,7 @@ import org.marco.trainer.dto.UpdateTrainerRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.trainer.model.Trainer;
 import org.marco.trainingType.model.TrainingType;
+import org.marco.user.dto.CreatedUser;
 import org.marco.user.model.User;
 import org.marco.trainer.repository.TrainerDao;
 import org.marco.trainingType.repository.TrainingTypeDao;
@@ -31,16 +32,16 @@ public class TrainerService {
     private static final Logger LOGGER = LogManager.getLogger();
 
     @Transactional
-    public Trainer createTrainer(String firstName, String lastName, String specialization){
-        User user = userService.createUser(firstName,lastName);
+    public CreatedUser createTrainer(String firstName, String lastName, String specialization){
+        CreatedUser createdUser = userService.createUser(firstName,lastName);
         Optional<TrainingType> trainingType = trainingTypeDao.findTrainingTypeByName(specialization);
         if(trainingType.isEmpty()){
             throw new EntityNotFoundException("This specialization: " + specialization + " does not exist");
         }
-        Trainer trainer = new Trainer(user,trainingType.get());
+        Trainer trainer = new Trainer(createdUser.user(),trainingType.get());
         Trainer created = trainerDao.createTrainer(trainer);
         LOGGER.info("Trainer created successfully with id: {}", created.getId());
-        return created;
+        return createdUser;
     }
 
     @Transactional

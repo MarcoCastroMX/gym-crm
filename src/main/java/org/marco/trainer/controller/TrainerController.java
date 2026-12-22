@@ -22,6 +22,7 @@ import org.marco.trainer.model.Trainer;
 import org.marco.training.dto.TrainerTrainingListResponse;
 import org.marco.training.model.Training;
 import org.marco.user.dto.ChangeStatusRequest;
+import org.marco.user.dto.CreatedUser;
 import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,8 +72,8 @@ public class TrainerController {
     })
     @PostMapping("/trainers")
     public ResponseEntity<UserProfileResponse> registerTrainer(@Valid @RequestBody RegisterTrainerRequest newTrainer){
-        Trainer created = gymFacade.createTrainer(newTrainer.firstName(),newTrainer.lastName(),newTrainer.specialization());
-        UserProfileResponse response = new UserProfileResponse(created.getUser().getUsername(),created.getUser().getPassword());
+        CreatedUser created = gymFacade.createTrainer(newTrainer.firstName(),newTrainer.lastName(),newTrainer.specialization());
+        UserProfileResponse response = new UserProfileResponse(created.user().getUsername(),created.rawPassword());
 
         URI uri = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .pathSegment("{username}")

@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.auth.AuthenticationService;
 import org.marco.monitoring.metrics.TrainingMetrics;
+import org.marco.revokedToken.service.RevokedTokenService;
 import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
@@ -19,13 +20,16 @@ import org.marco.trainer.service.TrainerService;
 import org.marco.training.service.TrainingService;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.trainingType.service.TrainingTypeService;
+import org.marco.user.dto.CreatedUser;
 import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 @Component
@@ -36,46 +40,45 @@ public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
-    private final TrainingTypeService trainingTypeService;
     private final UserService userService;
     private final AuthenticationService auth;
     private final TrainingMetrics metrics;
+    private final RevokedTokenService revokedTokenService;
 
     @Autowired
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService, TrainingTypeService trainingTypeService, UserService userService, AuthenticationService auth, TrainingMetrics metrics) {
+                     TrainingService trainingService, UserService userService, AuthenticationService auth, TrainingMetrics metrics, RevokedTokenService revokedTokenService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
-        this.trainingTypeService = trainingTypeService;
         this.userService = userService;
         this.auth = auth;
         this.metrics = metrics;
+        this.revokedTokenService = revokedTokenService;
     }
 
-    public Trainee createTrainee(String firstName, String lastName, String dateOfBirth, String address) {
+    public CreatedUser createTrainee(String firstName, String lastName, String dateOfBirth, String address) {
         requireNonBlank(firstName, "Trainee creation", "firstName", "First name is required in a Trainee profile");
         requireNonBlank(lastName, "Trainee creation", "lastName", "Last name is required in a Trainee profile");
         LocalDate birthDate = parseOptionalDate(dateOfBirth, "Trainee creation", "dateOfBirth");
         return traineeService.createTrainee(firstName, lastName, birthDate, address);
     }
 
-    public Trainer createTrainer(String firstName, String lastName, String specialization) {
+    public CreatedUser createTrainer(String firstName, String lastName, String specialization) {
         requireNonBlank(firstName, "Trainer creation", "firstName", "First name is required in a Trainer profile");
         requireNonBlank(lastName, "Trainer creation", "lastName", "Last name is required in a Trainer profile");
         requireNonBlank(specialization, "Trainer creation", "specialization", "Specialization is required in a Trainer profile");
         return trainerService.createTrainer(firstName, lastName, specialization);
     }
 
-    public void changeUserPassword(String username,String password,String newPassword){
-        requireAuthentication(username,password);
+    public void changeUserPassword(String subject, String newPassword){
         requireNonBlank(newPassword,"User change password","new password","New password is required");
-        userService.changeUserPassword(username, newPassword);
+        userService.changeUserPassword(subject, newPassword);
     }
 
-    public TraineeAndRelationsDTO getTraineeProfile(String username, String password, String usernameToSearch) {
-        requireAuthentication(username, password);
+    public TraineeAndRelationsDTO getTraineeProfile(String subject, String usernameToSearch) {
         requireNonBlank(usernameToSearch, "Trainee search", "username", "Trainee username is required for the search");
+        requireAuthorization(subject,usernameToSearch);
 
         Trainee trainee = traineeService.getTrainee(usernameToSearch);
         List<Trainee2Trainer> relations = traineeService.getAllTrainersFromTrainee(trainee);
@@ -83,19 +86,24 @@ public class GymFacade {
         return new TraineeAndRelationsDTO(trainee,relations);
     }
 
-    public TraineeAndRelationsDTO updateTraineeProfile(String username, String password, String usernameToUpdate, UpdateTraineeRequest newTrainee) {
-        requireAuthentication(username, password);
+    public TraineeAndRelationsDTO updateTraineeProfile(Jwt token, String usernameToUpdate, UpdateTraineeRequest newTrainee) {
         requireNonBlank(usernameToUpdate, "Trainee update", "username", "Trainee username is required for the update");
+        requireAuthorization(token.getSubject(), usernameToUpdate);
         requirePresent(newTrainee, "Trainee update", "request", "Trainee update request is required");
 
         Trainee trainee = traineeService.updateTrainee(usernameToUpdate, newTrainee);
+
+        if(!trainee.getUser().isActive()){
+            revokedTokenService.revokedToken(token.getId(), Date.from(token.getExpiresAt()));
+        }
+
         List<Trainee2Trainer> relations = traineeService.getAllTrainersFromTrainee(trainee);
 
         return new TraineeAndRelationsDTO(trainee,relations);
     }
 
-    public void deleteTrainee(String username, String password, String usernameToDelete) {
-        requireAuthentication(username, password);
+    public void deleteTrainee(String subject, String usernameToDelete) {
+        requireAuthorization(subject, usernameToDelete);
         traineeService.deleteTrainee(usernameToDelete);
     }
 
@@ -120,14 +128,14 @@ public class GymFacade {
         return new TrainerAndRelationsDTO(trainer,relations);
     }
 
-    public List<Trainer> getAvailableTrainers(String username, String password, String traineeUsername) {
-        requireAuthentication(username, password);
+    public List<Trainer> getAvailableTrainers(String subject, String traineeUsername) {
+        requireAuthorization(subject, traineeUsername);
         return traineeService.getAvailableTrainers(traineeUsername);
     }
 
-    public List<Trainer> updateTrainersList(String username, String password, String traineeUsername, List<String> updatedTrainerList) {
-        requireAuthentication(username, password);
+    public List<Trainer> updateTrainersList(String subject, String traineeUsername, List<String> updatedTrainerList) {
         requireNonBlank(traineeUsername, "Trainer assignment update", "traineeUsername", "Trainee username is required to update the trainers list");
+        requireAuthorization(subject, traineeUsername);
 
         return traineeService.updateTrainersList(traineeUsername, updatedTrainerList);
     }
@@ -140,9 +148,10 @@ public class GymFacade {
         return training;
     }
 
-    public List<Training> getTraineesTrainingList(String username, String password, String trainee, String from, String to, String trainerName, String trainingType) {
-        requireAuthentication(username, password);
+    public List<Training> getTraineesTrainingList(String subject, String trainee, String from, String to, String trainerName, String trainingType) {
         requirePresent(trainee, "Trainee training search", "username", "Trainee username is required");
+        requireAuthorization(subject, trainee);
+
         LocalDate fromDate = parseOptionalDate(from, "Trainee training search", "from");
         LocalDate toDate = parseOptionalDate(to, "Trainee training search", "to");
 
@@ -158,15 +167,17 @@ public class GymFacade {
         return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
     }
 
-    public List<TrainingType> getAllTrainingTypes(String username, String password){
-        requireAuthentication(username,password);
-        return trainingTypeService.getAllTrainingTypes();
-    }
-
-    public Trainee changeActiveStatusOfTrainee(String username, String password, String usernameToChange, Boolean newStatus) {
-        requireAuthentication(username, password);
+    public Trainee changeActiveStatusOfTrainee(Jwt token, String usernameToChange, Boolean newStatus) {
+        requireAuthorization(token.getSubject(), usernameToChange);
         requirePresent(newStatus,"Change Trainee status","isActive","New active status is required");
-        return traineeService.changeActiveStatus(usernameToChange,newStatus);
+
+        Trainee trainee = traineeService.changeActiveStatus(usernameToChange,newStatus);
+
+        if(!trainee.getUser().isActive()){
+            revokedTokenService.revokedToken(token.getId(), Date.from(token.getExpiresAt()));
+        }
+
+        return trainee;
     }
 
     public Trainer changeActiveStatusOfTrainer(String username, String password, String usernameToChange,Boolean newStatus) {
@@ -209,6 +220,12 @@ public class GymFacade {
         } catch (DateTimeParseException e) {
             LOGGER.warn("{} rejected: {} has invalid date format", operation, field);
             throw new IllegalArgumentException(DATE_FORMAT_MESSAGE, e);
+        }
+    }
+
+    private void requireAuthorization(String subject, String pathVariable){
+        if(!subject.equals(pathVariable)){
+            throw new RuntimeException();
         }
     }
 }

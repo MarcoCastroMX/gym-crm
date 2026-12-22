@@ -32,4 +32,24 @@ public class JpaUserDao implements UserDao {
     public void deleteUser(User user) {
         em.remove(user);
     }
+
+    @Override
+    public Boolean isActiveAndTokenNotRevoked(String username, String jti) {
+        long rows = em.createQuery("""
+            SELECT COUNT(u)
+            FROM User u
+            WHERE u.username = :username
+              AND u.isActive = true
+              AND NOT EXISTS (
+                  SELECT t.jwtTokenId
+                  FROM RevokedToken t
+                  WHERE t.jwtTokenId = :jti
+              )
+        """,Long.class)
+                .setParameter("username",username)
+                .setParameter("jti",jti)
+                .getSingleResult();
+
+        return rows != 0;
+    }
 }

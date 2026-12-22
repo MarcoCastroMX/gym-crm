@@ -2,18 +2,22 @@ package org.marco.trainee.service;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.marco.revokedToken.model.RevokedToken;
+import org.marco.revokedToken.service.RevokedTokenService;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
 import org.marco.exception.InactiveTrainerException;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.model.Trainer;
+import org.marco.user.dto.CreatedUser;
 import org.marco.user.model.User;
 import org.marco.trainee2trainer.repository.Trainee2TrainerDao;
 import org.marco.trainee.repository.TraineeDao;
 import org.marco.trainer.repository.TrainerDao;
 import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,12 +36,12 @@ public class TraineeService {
     private static final Logger LOGGER = LogManager.getLogger();
 
     @Transactional
-    public Trainee createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address){
-        User user = userService.createUser(firstName,lastName);
-        Trainee trainee = new Trainee(user,dateOfBirth,address);
+    public CreatedUser createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address){
+        CreatedUser createdUserDto = userService.createUser(firstName,lastName);
+        Trainee trainee = new Trainee(createdUserDto.user(),dateOfBirth,address);
         Trainee created = traineeDao.createTrainee(trainee);
         LOGGER.info("Trainee created successfully with id: {}",created.getId());
-        return created;
+        return createdUserDto;
     }
 
     @Transactional
