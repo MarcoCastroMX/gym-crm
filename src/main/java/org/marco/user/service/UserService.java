@@ -5,7 +5,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.exception.TooManyAttemptsException;
 import org.marco.revokedToken.service.RevokedTokenService;
+import org.marco.tools.BruteForceProtectionService;
 import org.marco.user.dto.CreatedUser;
 import org.marco.user.model.User;
 import org.marco.user.repository.JpaUserDao;
@@ -13,8 +15,10 @@ import org.marco.tools.PasswordGenerator;
 import org.marco.tools.UsernameGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -38,6 +42,7 @@ public class UserService {
     private AuthenticationManager authenticationManager;
     private JwtEncoder jwtEncoder;
     private RevokedTokenService revokedTokenService;
+    private BruteForceProtectionService bruteForceProtectionService;
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -64,8 +69,20 @@ public class UserService {
     }
 
     public String login(String username, String password){
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(username,password));
+        if(bruteForceProtectionService.isBlocked(username)){
+            throw new TooManyAttemptsException("You have been temporarily locked due to too many failed login attempts");
+        }
+
+        Authentication authentication;
+        try{
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(username,password));
+        } catch (BadCredentialsException e) {
+            bruteForceProtectionService.loginFailed(username);
+            throw e;
+        }
+
+        bruteForceProtectionService.loginSucceeded(username);
 
         String user = authentication.getName();
         Instant now = Instant.now();
@@ -92,7 +109,7 @@ public class UserService {
 
             revokedTokenService.revokedToken(jwt.getId(), Date.from(jwt.getExpiresAt()));
         } else {
-            throw new RuntimeException();
+            throw new IllegalStateException("Logout requires an authenticated security context");
         }
     }
 
@@ -129,5 +146,10 @@ public class UserService {
     @Autowired
     public void setRevokedTokenService(RevokedTokenService revokedTokenService){
         this.revokedTokenService = revokedTokenService;
+    }
+
+    @Autowired
+    public void setBruteForceProtectionService(BruteForceProtectionService bruteForceProtectionService){
+        this.bruteForceProtectionService = bruteForceProtectionService;
     }
 }

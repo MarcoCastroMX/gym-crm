@@ -5,10 +5,13 @@ import org.mockito.Spy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
+import org.marco.auth.JwtTestSupport;
 import org.marco.exception.EntityNotFoundException;
+import org.marco.revokedToken.service.RevokedTokenService;
 import org.marco.user.model.User;
 import org.marco.user.repository.JpaUserDao;
 import org.marco.tools.PasswordGenerator;
@@ -18,9 +21,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,6 +40,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,8 +58,42 @@ class UserServiceTest {
     @Spy
     private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    @Mock
+    private RevokedTokenService revokedTokenService;
+
     @InjectMocks
     private UserService userService;
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void logout_revokesPresentedTokenAndClearsAuthentication() {
+        var jwt = JwtTestSupport.jwt("Ana.Lopez");
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
+        SecurityContextHolder.setContext(context);
+
+        userService.logout(jwt, new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        verify(revokedTokenService).revokedToken(jwt.getId(), Date.from(jwt.getExpiresAt()));
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void logout_withoutAuthentication_rejectsInvalidStateBeforeRevoking() {
+        SecurityContextHolder.clearContext();
+        var jwt = JwtTestSupport.jwt("Ana.Lopez");
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+
+        var exception = assertThrows(IllegalStateException.class, () -> userService.logout(jwt, request, response));
+
+        assertEquals("Logout requires an authenticated security context", exception.getMessage());
+        verifyNoInteractions(revokedTokenService);
+    }
 
     @Test
     void createUser_savesAndReturnsUserWithGeneratedCredentials() {

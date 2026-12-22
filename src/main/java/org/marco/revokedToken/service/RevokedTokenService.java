@@ -20,8 +20,9 @@ public class RevokedTokenService {
 
     @Transactional
     public RevokedToken revokedToken(String jti, Date expiresAt){
-        if(jti == null || jti.isBlank() || expiresAt == null){
-            throw new RuntimeException();
+        requireTokenId(jti);
+        if (expiresAt == null) {
+            throw new IllegalArgumentException("Token expiration is required");
         }
         RevokedToken token = new RevokedToken(jti,expiresAt);
         revokedTokenDao.createRevokedToken(token);
@@ -29,9 +30,7 @@ public class RevokedTokenService {
     }
 
     public Boolean isRevoked(String jti){
-        if(jti == null || jti.isBlank()){
-            throw new RuntimeException();
-        }
+        requireTokenId(jti);
         Optional<RevokedToken> token = revokedTokenDao.findByTokenId(jti);
         return token.isPresent();
     }
@@ -42,6 +41,12 @@ public class RevokedTokenService {
         LOGGER.info("Has been deleted {} expired tokens",number);
     }
 
+
+    private void requireTokenId(String jti) {
+        if (jti == null || jti.isBlank()) {
+            throw new IllegalArgumentException("Token ID is required");
+        }
+    }
 
     @Autowired
     public void setRevokedTokenDao(RevokedTokenDao revokedTokenDao){

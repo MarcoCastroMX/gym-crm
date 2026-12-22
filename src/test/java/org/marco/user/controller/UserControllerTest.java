@@ -2,6 +2,9 @@ package org.marco.user.controller;
 
 import org.marco.auth.JwtTestSupport;
 import org.marco.user.service.UserService;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -16,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -30,6 +34,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 @ExtendWith(MockitoExtension.class)
 class UserControllerTest {
+    private static final Jwt JWT = JwtTestSupport.jwt("Ana.Lopez");
     private static final String PASSWORD_URL = "/users/me/password";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -47,7 +52,7 @@ class UserControllerTest {
     @BeforeEach
     void setUp() {
         mvc = standaloneSetup(controller)
-                .setCustomArgumentResolvers(JwtTestSupport.principal(JwtTestSupport.jwt("Ana.Lopez")))
+                .setCustomArgumentResolvers(JwtTestSupport.principal(JWT))
                 .setControllerAdvice(new GlobalExcepcionHandler()).build();
     }
 
@@ -64,6 +69,27 @@ class UserControllerTest {
         assertEquals("signed-token", JSON.readTree(result.getResponse().getContentAsString()).path("accessToken").stringValue());
         verify(userService).login("Ana.Lopez", "OldPass01");
         verifyNoInteractions(facade);
+    }
+
+    @Test
+    void logout_passesJwtToServiceAndReturnsNoContent() throws Exception {
+        MvcResult result = mvc.perform(post("/logout")).andReturn();
+
+        assertEquals(204, result.getResponse().getStatus());
+        assertEquals("", result.getResponse().getContentAsString());
+        verify(userService).logout(same(JWT), any(), any());
+    }
+
+    @Test
+    void logout_whenRevocationFails_returnsGenericServerError() throws Exception {
+        doThrow(new IllegalStateException("Storage unavailable"))
+                .when(userService).logout(same(JWT), any(), any());
+
+        MvcResult result = mvc.perform(post("/logout")).andReturn();
+
+        assertEquals(500, result.getResponse().getStatus());
+        assertEquals("An unexpected error occurred",
+                JSON.readTree(result.getResponse().getContentAsString()).path("detail").stringValue());
     }
 
     @Test

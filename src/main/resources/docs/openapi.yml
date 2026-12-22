@@ -7,7 +7,7 @@ servers:
   - url: ".."
     description: "Current application"
 security:
-  - basicAuth: []
+  - bearerAuth: []
 tags:
   - name: "Trainees"
     description: "Register and manage trainee profiles, trainer assignments, and training history."
@@ -614,21 +614,50 @@ paths:
                 items:
                   $ref: "#/components/schemas/TrainingType"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/login":
-    get:
-      operationId: "verifyCredentials"
+    post:
+      operationId: "login"
+      security: []
       tags:
         - "Accounts"
-      summary: "Verify account credentials"
-      description: "Checks the username and password supplied through HTTP Basic authentication."
+      summary: "Log in"
+      description: "Verifies the username and password and returns a JWT access token."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/LoginCredentials"
       responses:
         "200":
-          description: "Credentials verified."
+          description: "Access token issued."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: "The request body is missing or unreadable."
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/logout":
+    post:
+      operationId: "logout"
+      tags:
+        - "Accounts"
+      summary: "Log out"
+      description: "Revokes the Bearer token presented in this request."
+      responses:
+        "204":
+          description: "The access token was revoked."
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
   "/users/me/password":
@@ -637,7 +666,7 @@ paths:
       tags:
         - "Accounts"
       summary: "Change the current user's password"
-      description: "Updates the password for the authenticated account. Supply the current password through HTTP Basic authentication."
+      description: "Updates the password for the authenticated account."
       requestBody:
         required: true
         description: "The newPassword field must be nonblank."
@@ -657,7 +686,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
         "404":
           description: "The authenticated account could not be found."
           content:
@@ -672,10 +701,6 @@ components:
       type: "http"
       scheme: "bearer"
       bearerFormat: "JWT"
-    basicAuth:
-      type: "http"
-      scheme: "basic"
-      description: "Authenticate with the username and password of an active account."
   parameters:
     TraineeUsername:
       name: "username"
@@ -766,23 +791,6 @@ components:
             title: "Forbidden"
             status: 403
             detail: "You are not allowed to access this profile."
-    Unauthorized:
-      description: "Missing or invalid credentials."
-      content:
-        "application/problem+json":
-          schema:
-            $ref: "#/components/schemas/ProblemDetail"
-          example:
-            type: "about:blank"
-            title: "Unauthorized"
-            status: 401
-            detail: "Invalid credentials"
-      headers:
-        WWW-Authenticate:
-          description: "HTTP Basic authentication challenge."
-          schema:
-            type: "string"
-          example: "Basic realm=\"gym-crm\""
     InternalServerError:
       description: "An unexpected error occurred."
       content:
@@ -918,6 +926,22 @@ components:
         isActive:
           type: "boolean"
           description: "Whether the profile is active."
+    LoginCredentials:
+      type: "object"
+      required:
+        - "username"
+        - "password"
+      properties:
+        username:
+          type: "string"
+        password:
+          type: "string"
+          format: "password"
+    LoginResponse:
+      type: "object"
+      properties:
+        accessToken:
+          type: "string"
     PasswordChangeRequest:
       type: "object"
       required:
