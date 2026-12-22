@@ -1,5 +1,7 @@
 package org.marco.trainer.service;
 
+import org.marco.user.dto.CreatedUser;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
@@ -53,12 +55,12 @@ class TrainerServiceTest {
         User user = new User("Ana", "Lopez", USERNAME, PASSWORD);
         TrainingType specialization = new TrainingType("fitness");
         Trainer saved = existingTrainer();
-        when(userService.createUser("Ana", "Lopez")).thenReturn(user);
+        when(userService.createUser("Ana", "Lopez")).thenReturn(new CreatedUser(user, "GeneratedPass01"));
         when(trainingTypeDao.findTrainingTypeByName("fitness")).thenReturn(Optional.of(specialization));
         when(trainerDao.createTrainer(any(Trainer.class))).thenReturn(saved);
 
         //Act
-        Trainer result = trainerService.createTrainer("Ana", "Lopez", "fitness");
+        CreatedUser result = trainerService.createTrainer("Ana", "Lopez", "fitness");
 
         //Assert
         ArgumentCaptor<Trainer> captor = ArgumentCaptor.forClass(Trainer.class);
@@ -66,14 +68,15 @@ class TrainerServiceTest {
         Trainer submitted = captor.getValue();
         assertSame(user, submitted.getUser());
         assertSame(specialization, submitted.getSpecialization());
-        assertSame(saved, result);
+        assertSame(user, result.user());
+        assertEquals("GeneratedPass01", result.rawPassword());
     }
 
     @Test
     void createTrainer_whenSpecializationDoesNotExist_rejectsProfile() {
         //Arrange
         User user = new User("Ana", "Lopez", USERNAME, PASSWORD);
-        when(userService.createUser("Ana", "Lopez")).thenReturn(user);
+        when(userService.createUser("Ana", "Lopez")).thenReturn(new CreatedUser(user, "GeneratedPass01"));
         when(trainingTypeDao.findTrainingTypeByName("Unknown")).thenReturn(Optional.empty());
 
         //Act

@@ -1,5 +1,7 @@
 package org.marco.trainee.service;
 
+import org.marco.user.dto.CreatedUser;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,11 +64,11 @@ class TraineeServiceTest {
         //Arrange
         User user = new User("Ana", "Lopez", USERNAME, PASSWORD);
         Trainee saved = existingTrainee();
-        when(userService.createUser("Ana", "Lopez")).thenReturn(user);
+        when(userService.createUser("Ana", "Lopez")).thenReturn(new CreatedUser(user, "GeneratedPass01"));
         when(traineeDao.createTrainee(any(Trainee.class))).thenReturn(saved);
 
         //Act
-        Trainee result = traineeService.createTrainee("Ana", "Lopez", BIRTH_DATE, ADDRESS);
+        CreatedUser result = traineeService.createTrainee("Ana", "Lopez", BIRTH_DATE, ADDRESS);
 
         //Assert
         ArgumentCaptor<Trainee> captor = ArgumentCaptor.forClass(Trainee.class);
@@ -75,7 +77,8 @@ class TraineeServiceTest {
         assertSame(user, submitted.getUser());
         assertEquals(BIRTH_DATE, submitted.getDateOfBirth());
         assertEquals(ADDRESS, submitted.getAddress());
-        assertSame(saved, result);
+        assertSame(user, result.user());
+        assertEquals("GeneratedPass01", result.rawPassword());
     }
 
     @Test

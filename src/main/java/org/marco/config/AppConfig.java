@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
         description = "Manage trainee and trainer accounts, trainer assignments, and training records."))
 @SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic",
         description = "Authenticate with the username and password of an active account.")
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 @Configuration(proxyBeanMethods = false)
 public class AppConfig {
 

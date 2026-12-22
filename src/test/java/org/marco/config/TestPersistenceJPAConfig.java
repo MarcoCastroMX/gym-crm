@@ -6,7 +6,7 @@ import org.marco.trainee2trainer.repository.JpaTrainee2TrainerDao;
 import org.marco.training.repository.JpaTrainingDao;
 import org.marco.trainingType.repository.JpaTrainingTypeDao;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.marco.trainer.repository.JpaTrainerDao;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import javax.sql.DataSource;
 import java.util.Properties;
 
-@Configuration
+@TestConfiguration
 @EnableTransactionManagement
 @Import({JpaUserDao.class, JpaTrainerDao.class, JpaTraineeDao.class,
         JpaTrainingDao.class, JpaTrainingTypeDao.class, JpaTrainee2TrainerDao.class})

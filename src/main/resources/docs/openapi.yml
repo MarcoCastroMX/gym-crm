@@ -63,6 +63,8 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainees/{username}":
     get:
+      security:
+        - bearerAuth: []
       operationId: "getTraineeProfile"
       tags:
         - "Trainees"
@@ -84,7 +86,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -94,6 +98,8 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
     put:
+      security:
+        - bearerAuth: []
       operationId: "updateTraineeProfile"
       tags:
         - "Trainees"
@@ -126,7 +132,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -136,6 +144,8 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
     delete:
+      security:
+        - bearerAuth: []
       operationId: "deleteTraineeProfile"
       tags:
         - "Trainees"
@@ -147,7 +157,9 @@ paths:
         "200":
           description: "Trainee deleted."
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -157,11 +169,13 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
     patch:
+      security:
+        - bearerAuth: []
       operationId: "setTraineeActiveStatus"
       tags:
         - "Trainees"
       summary: "Set a trainee's active status"
-      description: "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged."
+      description: "Sets the active status of the authenticated trainee. Deactivation ends access for that account."
       parameters:
         - $ref: "#/components/parameters/TraineeUsername"
       requestBody:
@@ -183,7 +197,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -194,6 +210,8 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainees/{username}/available-trainers":
     get:
+      security:
+        - bearerAuth: []
       operationId: "listAvailableTrainers"
       tags:
         - "Trainees"
@@ -211,7 +229,9 @@ paths:
                 items:
                   $ref: "#/components/schemas/TrainersListResponse"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee does not exist."
           content:
@@ -222,6 +242,8 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainees/{username}/trainers":
     put:
+      security:
+        - bearerAuth: []
       operationId: "replaceTraineeTrainers"
       tags:
         - "Trainees"
@@ -255,7 +277,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee or a requested trainer does not exist."
           content:
@@ -272,6 +296,8 @@ paths:
           $ref: "#/components/responses/InternalServerError"
   "/trainees/{username}/trainings":
     get:
+      security:
+        - bearerAuth: []
       operationId: "listTraineeTrainings"
       tags:
         - "Trainees"
@@ -299,7 +325,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/BearerUnauthorized"
+        "403":
+          $ref: "#/components/responses/TraineeForbidden"
         "404":
           description: "The trainee or the requested training type does not exist."
           content:
@@ -620,6 +648,10 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 components:
   securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
     basicAuth:
       type: "http"
       scheme: "basic"
@@ -684,6 +716,25 @@ components:
         type: "string"
       example: "yoga"
   responses:
+    BearerUnauthorized:
+      description: "Missing or invalid Bearer token."
+      headers:
+        WWW-Authenticate:
+          description: "Bearer authentication challenge."
+          schema:
+            type: "string"
+          example: "Bearer"
+    TraineeForbidden:
+      description: "The authenticated account does not own this trainee profile."
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+          example:
+            type: "about:blank"
+            title: "Forbidden"
+            status: 403
+            detail: "You are not allowed to access this trainee profile."
     Unauthorized:
       description: "Missing or invalid credentials."
       content:

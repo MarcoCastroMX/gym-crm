@@ -1,5 +1,10 @@
 package org.marco.exception;
 
+import org.marco.auth.JwtTestSupport;
+import org.marco.trainingType.service.TrainingTypeService;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +50,9 @@ class GlobalExcepcionHandlerTest {
     @Mock
     private GymFacade facade;
 
+    @Mock
+    private TrainingTypeService trainingTypeService;
+
     private MockMvc mvc;
 
     @BeforeEach
@@ -52,14 +60,13 @@ class GlobalExcepcionHandlerTest {
         AuthorizationExtractor extractor = new AuthorizationExtractor();
         TraineeController traineeController = new TraineeController();
         traineeController.setGymFacade(facade);
-        traineeController.setAuthorizationExtractor(extractor);
         TrainingController trainingController = new TrainingController();
         trainingController.setGymFacade(facade);
         trainingController.setAuthorizationExtractor(extractor);
         TrainingTypeController trainingTypeController = new TrainingTypeController();
-        trainingTypeController.setGymFacade(facade);
-        trainingTypeController.setAuthorizationExtractor(extractor);
+        trainingTypeController.setTrainingTypeService(trainingTypeService);
         mvc = standaloneSetup(traineeController, trainingController, trainingTypeController)
+                .setCustomArgumentResolvers(JwtTestSupport.principal(JwtTestSupport.jwt(TRAINEE)))
                 .setControllerAdvice(new GlobalExcepcionHandler()).build();
     }
 
@@ -69,7 +76,7 @@ class GlobalExcepcionHandlerTest {
         String from = "2026-12-31";
         String to = "2026-12-01";
         String detail = "The from date must not be after the to date";
-        when(facade.getTraineesTrainingList(USERNAME, PASSWORD, TRAINEE, from, to, null, null))
+        when(facade.getTraineesTrainingList(TRAINEE, TRAINEE, from, to, null, null))
                 .thenThrow(new IllegalArgumentException(detail));
 
         //Act
@@ -84,7 +91,8 @@ class GlobalExcepcionHandlerTest {
     @Test
     void invalidAuthorizationHeader_returnsUnauthorizedBeforeCallingFacade() throws Exception {
         //Arrange
-        var request = get("/types").header(HttpHeaders.AUTHORIZATION, "Basic !!!");
+        var request = post("/trainings").header(HttpHeaders.AUTHORIZATION, "Basic !!!")
+                .contentType(MediaType.APPLICATION_JSON).content(validTraining());
 
         //Act
         MvcResult result = mvc.perform(request).andReturn();
@@ -97,19 +105,32 @@ class GlobalExcepcionHandlerTest {
     @Test
     void credentialsRejectedByFacade_returnUnauthorized() throws Exception {
         //Arrange
-        when(facade.getAllTrainingTypes(USERNAME, PASSWORD)).thenThrow(new AuthenticationException());
+        when(facade.createTraining(eq(USERNAME), eq(PASSWORD), any())).thenThrow(new AuthenticationException());
 
         //Act
-        MvcResult result = mvc.perform(get("/types").header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+        MvcResult result = mvc.perform(post("/trainings").header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+                .contentType(MediaType.APPLICATION_JSON).content(validTraining())).andReturn();
 
         //Assert
         assertUnauthorized(result);
     }
 
     @Test
+    void otherTrainee_returnsForbidden() throws Exception {
+        String detail = "You are not allowed to access this trainee profile.";
+        when(facade.getTraineeProfile(TRAINEE, "Other.Trainee"))
+                .thenThrow(new AuthorizationException(detail));
+
+        MvcResult result = mvc.perform(get("/trainees/Other.Trainee")).andReturn();
+
+        assertEquals(detail, assertProblem(result, 403, "Forbidden").path("detail").stringValue());
+        assertEquals(detail, result.getRequest().getAttribute("errorDetail"));
+    }
+
+    @Test
     void missingTrainee_returnsNotFound() throws Exception {
         //Arrange
-        when(facade.getTraineeProfile(USERNAME, PASSWORD, TRAINEE))
+        when(facade.getTraineeProfile(TRAINEE, TRAINEE))
                 .thenThrow(new EntityNotFoundException("Trainee"));
 
         //Act
@@ -123,7 +144,7 @@ class GlobalExcepcionHandlerTest {
     @Test
     void inactiveTrainer_returnsConflict() throws Exception {
         //Arrange
-        when(facade.updateTrainersList(USERNAME, PASSWORD, TRAINEE, List.of(TRAINER)))
+        when(facade.updateTrainersList(TRAINEE, TRAINEE, List.of(TRAINER)))
                 .thenThrow(new InactiveTrainerException(TRAINER));
 
         //Act
@@ -143,7 +164,7 @@ class GlobalExcepcionHandlerTest {
     void unexpectedFailure_returnsGenericInternalServerError() throws Exception {
         //Arrange
         String privateMessage = "Internal database details";
-        when(facade.getAllTrainingTypes(USERNAME, PASSWORD)).thenThrow(new IllegalStateException(privateMessage));
+        when(trainingTypeService.getAllTrainingTypes()).thenThrow(new IllegalStateException(privateMessage));
 
         //Act
         MvcResult result = mvc.perform(get("/types").header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
@@ -209,6 +230,13 @@ class GlobalExcepcionHandlerTest {
         headers.add(HttpHeaders.ALLOW, result.getResponse().getHeader(HttpHeaders.ALLOW));
         assertTrue(headers.getAllow().contains(HttpMethod.POST));
         verifyNoInteractions(facade);
+    }
+
+    private static String validTraining() {
+        return """
+                {"traineeUsername":"Ana.Lopez","trainerUsername":"Luis.Perez",
+                 "name":"Morning yoga","type":"yoga","date":"2026-12-02","duration":60}
+                """;
     }
 
     private static void assertUnauthorized(MvcResult result) throws Exception {

@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.marco.auth.AuthenticationService;
 import org.marco.monitoring.metrics.TrainingMetrics;
+import org.marco.exception.AuthorizationException;
 import org.marco.revokedToken.service.RevokedTokenService;
 import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
@@ -25,6 +26,7 @@ import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -86,6 +88,7 @@ public class GymFacade {
         return new TraineeAndRelationsDTO(trainee,relations);
     }
 
+    @Transactional
     public TraineeAndRelationsDTO updateTraineeProfile(Jwt token, String usernameToUpdate, UpdateTraineeRequest newTrainee) {
         requireNonBlank(usernameToUpdate, "Trainee update", "username", "Trainee username is required for the update");
         requireAuthorization(token.getSubject(), usernameToUpdate);
@@ -167,6 +170,7 @@ public class GymFacade {
         return trainingService.getTrainersTrainingList(trainer, fromDate, toDate, traineeName);
     }
 
+    @Transactional
     public Trainee changeActiveStatusOfTrainee(Jwt token, String usernameToChange, Boolean newStatus) {
         requireAuthorization(token.getSubject(), usernameToChange);
         requirePresent(newStatus,"Change Trainee status","isActive","New active status is required");
@@ -225,7 +229,7 @@ public class GymFacade {
 
     private void requireAuthorization(String subject, String pathVariable){
         if(!subject.equals(pathVariable)){
-            throw new RuntimeException();
+            throw new AuthorizationException("You are not allowed to access this trainee profile.");
         }
     }
 }

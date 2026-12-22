@@ -1,5 +1,7 @@
 package org.marco.trainer.controller;
 
+import org.marco.user.dto.CreatedUser;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,8 +84,8 @@ class TrainerControllerTest {
         String body = """
                 {"firstName":"Luis","lastName":"Perez","specialization":"Yoga"}
                 """;
-        Trainer created = new Trainer(
-                new User("Luis", "Perez", "Luis.Perez1", "GeneratedPass01"), new TrainingType("Yoga"));
+        CreatedUser created = new CreatedUser(
+                new User("Luis", "Perez", "Luis.Perez1", "stored-hash"), "GeneratedPass01");
         when(facade.createTrainer("Luis", "Perez", "Yoga")).thenReturn(created);
 
         //Act

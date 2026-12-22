@@ -1,5 +1,15 @@
 package org.marco;
 
+import org.marco.user.model.User;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import org.marco.auth.JwtTestSupport;
+import org.marco.exception.AuthorizationException;
+import org.marco.revokedToken.service.RevokedTokenService;
+import org.marco.user.dto.CreatedUser;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.util.Date;
+
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,7 +18,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.marco.auth.AuthenticationService;
@@ -28,7 +37,6 @@ import org.marco.trainer.service.TrainerService;
 import org.marco.training.model.Training;
 import org.marco.training.service.TrainingService;
 import org.marco.trainingType.model.TrainingType;
-import org.marco.trainingType.service.TrainingTypeService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,13 +50,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class GymFacadeTest {
     private static final String USERNAME = "Test.Operator";
+    private static final Jwt TRAINEE_JWT = JwtTestSupport.jwt("Ana.Lopez");
     private static final String PASSWORD = "test-pass1";
 
     @Mock private AuthenticationService auth;
     @Mock private TraineeService traineeService;
     @Mock private TrainerService trainerService;
     @Mock private TrainingService trainingService;
-    @Mock private TrainingTypeService trainingTypeService;
+    @Mock private RevokedTokenService revokedTokenService;
     @Mock private UserService userService;
 
     private SimpleMeterRegistry meterRegistry;
@@ -58,7 +67,7 @@ class GymFacadeTest {
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
         gymFacade = new GymFacade(traineeService, trainerService, trainingService,
-                trainingTypeService, userService, auth, new TrainingMetrics(meterRegistry));
+                userService, auth, new TrainingMetrics(meterRegistry), revokedTokenService);
     }
 
     @AfterEach
@@ -69,15 +78,15 @@ class GymFacadeTest {
     @Test
     void createTrainee_convertsDateAndReturnsServiceResult() {
         //Arrange
-        Trainee trainee = new Trainee();
+        CreatedUser created = new CreatedUser(new User(), "GeneratedPass01");
         LocalDate date = LocalDate.of(2000, 5, 12);
-        when(traineeService.createTrainee("Ana", "Lopez", date, "Mexico City")).thenReturn(trainee);
+        when(traineeService.createTrainee("Ana", "Lopez", date, "Mexico City")).thenReturn(created);
 
         //Act
-        Trainee result = gymFacade.createTrainee("Ana", "Lopez", "2000-05-12", "Mexico City");
+        CreatedUser result = gymFacade.createTrainee("Ana", "Lopez", "2000-05-12", "Mexico City");
 
         //Assert
-        assertSame(trainee, result);
+        assertSame(created, result);
         verify(traineeService).createTrainee("Ana", "Lopez", date, "Mexico City");
         verifyNoInteractions(auth);
     }
@@ -85,77 +94,71 @@ class GymFacadeTest {
     @Test
     void createTrainee_allowsMissingOptionalDateAndAddress() {
         //Arrange
-        Trainee trainee = new Trainee();
-        when(traineeService.createTrainee("Ana", "Lopez", null, null)).thenReturn(trainee);
+        CreatedUser created = new CreatedUser(new User(), "GeneratedPass01");
+        when(traineeService.createTrainee("Ana", "Lopez", null, null)).thenReturn(created);
 
         //Act
-        Trainee result = gymFacade.createTrainee("Ana", "Lopez", null, null);
+        CreatedUser result = gymFacade.createTrainee("Ana", "Lopez", null, null);
 
         //Assert
-        assertSame(trainee, result);
+        assertSame(created, result);
         verify(traineeService).createTrainee("Ana", "Lopez", null, null);
         verifyNoInteractions(auth);
     }
 
-    @Test
-    void updateTraineeProfile_returnsProfileAndRelations() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void updateTraineeProfile_returnsProfileAndRelations(boolean active) {
         //Arrange
-        UpdateTraineeRequest request = new UpdateTraineeRequest("Anabel", "Lopez", null, null, true);
-        Trainee trainee = new Trainee();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
+        UpdateTraineeRequest request = new UpdateTraineeRequest("Anabel", "Lopez", null, null, active);
+        Trainee trainee = new Trainee(new User("Ana", "Lopez", "Ana.Lopez", "stored-hash"), null, null);
+        trainee.getUser().setActive(active);
         when(traineeService.updateTrainee("Ana.Lopez", request)).thenReturn(trainee);
 
         List<Trainee2Trainer> relations = List.of(new Trainee2Trainer(trainee, new Trainer()));
         when(traineeService.getAllTrainersFromTrainee(trainee)).thenReturn(relations);
 
         //Act
-        TraineeAndRelationsDTO result = gymFacade.updateTraineeProfile(USERNAME, PASSWORD, "Ana.Lopez", request);
+        TraineeAndRelationsDTO result = gymFacade.updateTraineeProfile(TRAINEE_JWT, "Ana.Lopez", request);
 
         //Assert
         assertSame(trainee, result.trainee());
         assertEquals(relations, result.relations());
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(traineeService).updateTrainee("Ana.Lopez", request);
         verify(traineeService).getAllTrainersFromTrainee(trainee);
+        verify(revokedTokenService, times(active ? 0 : 1))
+                .revokedToken(JwtTestSupport.TOKEN_ID, Date.from(JwtTestSupport.EXPIRES_AT));
     }
 
     @Test
-    void changeUserPassword_authorizesAndDelegatesForAuthenticatedUser() {
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
+    void changeUserPassword_delegatesForAuthenticatedUser() {
+        gymFacade.changeUserPassword(USERNAME, "NewPass01");
 
-        gymFacade.changeUserPassword(USERNAME, PASSWORD, "NewPass01");
-
-        var calls = inOrder(auth, userService);
-        calls.verify(auth).authorize(USERNAME, PASSWORD);
-        calls.verify(userService).changeUserPassword(USERNAME, "NewPass01");
+        verify(userService).changeUserPassword(USERNAME, "NewPass01");
     }
 
-    @Test
-    void changeActiveStatusOfTrainee_authorizesAndDelegates() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void changeActiveStatusOfTrainee_authorizesAndDelegates(boolean active) {
         //Arrange
-        Trainee trainee = new Trainee();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-        when(traineeService.changeActiveStatus("Ana.Lopez", false)).thenReturn(trainee);
+        Trainee trainee = new Trainee(new User("Ana", "Lopez", "Ana.Lopez", "stored-hash"), null, null);
+        trainee.getUser().setActive(active);
+        when(traineeService.changeActiveStatus("Ana.Lopez", active)).thenReturn(trainee);
 
         //Act
-        Trainee result = gymFacade.changeActiveStatusOfTrainee(USERNAME, PASSWORD, "Ana.Lopez", false);
+        Trainee result = gymFacade.changeActiveStatusOfTrainee(TRAINEE_JWT, "Ana.Lopez", active);
 
         //Assert
         assertSame(trainee, result);
-        verify(auth).authorize(USERNAME, PASSWORD);
-        verify(traineeService).changeActiveStatus("Ana.Lopez", false);
+        verify(revokedTokenService, times(active ? 0 : 1)).revokedToken(JwtTestSupport.TOKEN_ID, Date.from(JwtTestSupport.EXPIRES_AT));
+        verify(traineeService).changeActiveStatus("Ana.Lopez", active);
     }
 
     @Test
     void deleteTrainee_delegatesToService() {
-        //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-
-        //Act
-        gymFacade.deleteTrainee(USERNAME, PASSWORD, "Ana.Lopez");
+        gymFacade.deleteTrainee("Ana.Lopez", "Ana.Lopez");
 
         //Assert
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(traineeService).deleteTrainee("Ana.Lopez");
     }
 
@@ -163,19 +166,17 @@ class GymFacadeTest {
     void getTraineeProfile_returnsProfileAndRelations() {
         //Arrange
         Trainee trainee = new Trainee();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(traineeService.getTrainee("Ana.Lopez")).thenReturn(trainee);
 
         List<Trainee2Trainer> relations = List.of(new Trainee2Trainer(trainee, new Trainer()));
         when(traineeService.getAllTrainersFromTrainee(trainee)).thenReturn(relations);
 
         //Act
-        TraineeAndRelationsDTO result = gymFacade.getTraineeProfile(USERNAME, PASSWORD, "Ana.Lopez");
+        TraineeAndRelationsDTO result = gymFacade.getTraineeProfile("Ana.Lopez", "Ana.Lopez");
 
         //Assert
         assertSame(trainee, result.trainee());
         assertEquals(relations, result.relations());
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(traineeService).getTrainee("Ana.Lopez");
         verify(traineeService).getAllTrainersFromTrainee(trainee);
     }
@@ -183,14 +184,14 @@ class GymFacadeTest {
     @Test
     void createTrainer_delegatesSpecializationAndReturnsServiceResult() {
         //Arrange
-        Trainer trainer = new Trainer();
-        when(trainerService.createTrainer("Luis", "Perez", "Fitness")).thenReturn(trainer);
+        CreatedUser created = new CreatedUser(new User(), "GeneratedPass01");
+        when(trainerService.createTrainer("Luis", "Perez", "Fitness")).thenReturn(created);
 
         //Act
-        Trainer result = gymFacade.createTrainer("Luis", "Perez", "Fitness");
+        CreatedUser result = gymFacade.createTrainer("Luis", "Perez", "Fitness");
 
         //Assert
-        assertSame(trainer, result);
+        assertSame(created, result);
         verify(trainerService).createTrainer("Luis", "Perez", "Fitness");
         verifyNoInteractions(auth);
     }
@@ -258,15 +259,13 @@ class GymFacadeTest {
     void getAvailableTrainers_delegatesAndReturnsList() {
         //Arrange
         List<Trainer> trainers = List.of(new Trainer());
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(traineeService.getAvailableTrainers("Ana.Lopez")).thenReturn(trainers);
 
         //Act
-        List<Trainer> result = gymFacade.getAvailableTrainers(USERNAME, PASSWORD, "Ana.Lopez");
+        List<Trainer> result = gymFacade.getAvailableTrainers("Ana.Lopez", "Ana.Lopez");
 
         //Assert
         assertSame(trainers, result);
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(traineeService).getAvailableTrainers("Ana.Lopez");
     }
 
@@ -275,15 +274,13 @@ class GymFacadeTest {
         //Arrange
         List<String> requested = List.of("Luis.Perez", "Ana.Ruiz");
         List<Trainer> updated = List.of(new Trainer(), new Trainer());
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(traineeService.updateTrainersList("Ana.Lopez", requested)).thenReturn(updated);
 
         //Act
-        List<Trainer> result = gymFacade.updateTrainersList(USERNAME, PASSWORD, "Ana.Lopez", requested);
+        List<Trainer> result = gymFacade.updateTrainersList("Ana.Lopez", "Ana.Lopez", requested);
 
         //Assert
         assertSame(updated, result);
-        verify(auth).authorize(USERNAME, PASSWORD);
         verify(traineeService).updateTrainersList("Ana.Lopez", requested);
     }
 
@@ -292,11 +289,10 @@ class GymFacadeTest {
         //Arrange
         List<String> requested = List.of();
         List<Trainer> updated = List.of();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(traineeService.updateTrainersList("Ana.Lopez", requested)).thenReturn(updated);
 
         //Act
-        List<Trainer> result = gymFacade.updateTrainersList(USERNAME, PASSWORD, "Ana.Lopez", requested);
+        List<Trainer> result = gymFacade.updateTrainersList("Ana.Lopez", "Ana.Lopez", requested);
 
         //Assert
         assertSame(updated, result);
@@ -338,23 +334,6 @@ class GymFacadeTest {
         verify(trainingService).getTraining(3L);
     }
 
-    @Test
-    void getAllTrainingTypes_authorizesAndReturnsCatalog() {
-        //Arrange
-        List<TrainingType> catalog = List.of(new TrainingType("Yoga"), new TrainingType("Boxing"));
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-        when(trainingTypeService.getAllTrainingTypes()).thenReturn(catalog);
-
-        //Act
-        List<TrainingType> result = gymFacade.getAllTrainingTypes(USERNAME, PASSWORD);
-
-        //Assert
-        assertSame(catalog, result);
-        var calls = inOrder(auth, trainingTypeService);
-        calls.verify(auth).authorize(USERNAME, PASSWORD);
-        calls.verify(trainingTypeService).getAllTrainingTypes();
-    }
-
     @ParameterizedTest(name = "invalid credentials for protected operation {0}")
     @MethodSource("protectedOperations")
     void protectedOperations_rejectInvalidCredentials(String operation) {
@@ -367,57 +346,45 @@ class GymFacadeTest {
         //Assert
         assertThrows(AuthenticationException.class, invocation);
         verify(auth).authorize(USERNAME, PASSWORD);
-        verifyNoInteractions(traineeService, trainerService, trainingService, userService, trainingTypeService);
-    }
-
-    @Test
-    void updateTraineeProfile_rejectsInvalidCredentialsBeforeValidatingRequiredFields() {
-        //Arrange
-        String rejectedPassword = "wrong-pass";
-        when(auth.authorize(USERNAME, rejectedPassword)).thenReturn(false);
-
-        //Act
-        Executable update = () -> gymFacade.updateTraineeProfile(USERNAME, rejectedPassword, null, null);
-
-        //Assert
-        assertThrows(AuthenticationException.class, update);
-        verify(auth).authorize(USERNAME, rejectedPassword);
-        verifyNoInteractions(traineeService, trainerService, trainingService);
+        verifyNoInteractions(traineeService, trainerService, trainingService, userService);
     }
 
     private static Stream<Arguments> protectedOperations() {
-        return Stream.of(
-                Arguments.of("updateTraineeProfile"), Arguments.of("changeUserPassword"),
-                Arguments.of("changeActiveStatusOfTrainee"), Arguments.of("deleteTrainee"),
-                Arguments.of("getTraineeProfile"), Arguments.of("getTraineesTrainingList"),
-                Arguments.of("updateTrainerProfile"),
-                Arguments.of("changeActiveStatusOfTrainer"), Arguments.of("getAvailableTrainers"),
-                Arguments.of("updateTrainersList"), Arguments.of("getTrainerProfile"),
-                Arguments.of("getTrainersTrainingList"), Arguments.of("createTraining"),
-                Arguments.of("getTraining"), Arguments.of("getAllTrainingTypes")
-        );
+        return Stream.of(Arguments.of("updateTrainerProfile"), Arguments.of("changeActiveStatusOfTrainer"),
+                Arguments.of("getTrainerProfile"), Arguments.of("getTrainersTrainingList"),
+                Arguments.of("createTraining"), Arguments.of("getTraining"));
     }
 
     private Executable protectedCall(String operation) {
         return switch (operation) {
-            case "updateTraineeProfile" -> () -> gymFacade.updateTraineeProfile(USERNAME,PASSWORD,"target",new UpdateTraineeRequest("Ana", "Lopez", null, null, true));
-            case "changeUserPassword" -> () -> gymFacade.changeUserPassword(USERNAME, PASSWORD, "NewPass01");
-            case "changeActiveStatusOfTrainee" -> () -> gymFacade.changeActiveStatusOfTrainee(USERNAME,PASSWORD,"target",false);
-            case "deleteTrainee" -> () -> gymFacade.deleteTrainee(USERNAME,PASSWORD,"target");
-            case "getTraineeProfile" -> () -> gymFacade.getTraineeProfile(USERNAME,PASSWORD,"target");
-            case "getTraineesTrainingList" -> () -> gymFacade.getTraineesTrainingList(USERNAME,PASSWORD,"target",null,null,null,null);
-            case "updateTrainerProfile" -> () -> gymFacade.updateTrainerProfile(USERNAME,PASSWORD,"target",new UpdateTrainerRequest("Luis", "Perez", null, true));
-            case "changeActiveStatusOfTrainer" -> () -> gymFacade.changeActiveStatusOfTrainer(USERNAME,PASSWORD,"target",false);
-            case "getAvailableTrainers" -> () -> gymFacade.getAvailableTrainers(USERNAME,PASSWORD,"target");
-            case "updateTrainersList" -> () -> gymFacade.updateTrainersList(USERNAME,PASSWORD,"target",List.of());
-            case "getTrainerProfile" -> () -> gymFacade.getTrainerProfile(USERNAME,PASSWORD,"target");
-            case "getTrainersTrainingList" -> () -> gymFacade.getTrainersTrainingList(USERNAME,PASSWORD,"target",null,null,null);
-            case "createTraining" -> () -> gymFacade.createTraining(USERNAME, PASSWORD,
-                    new RegisterTrainingRequest("Trainee.A", "Trainer.B", "Morning yoga", "Yoga", LocalDate.of(2026, 1, 1), 60));
-            case "getTraining" -> () -> gymFacade.getTraining(USERNAME,PASSWORD,1L);
-            case "getAllTrainingTypes" -> () -> gymFacade.getAllTrainingTypes(USERNAME, PASSWORD);
+            case "updateTrainerProfile" -> () -> gymFacade.updateTrainerProfile(USERNAME, PASSWORD, "target", null);
+            case "changeActiveStatusOfTrainer" -> () -> gymFacade.changeActiveStatusOfTrainer(USERNAME, PASSWORD, "target", false);
+            case "getTrainerProfile" -> () -> gymFacade.getTrainerProfile(USERNAME, PASSWORD, "target");
+            case "getTrainersTrainingList" -> () -> gymFacade.getTrainersTrainingList(USERNAME, PASSWORD, "target", null, null, null);
+            case "createTraining" -> () -> gymFacade.createTraining(USERNAME, PASSWORD, null);
+            case "getTraining" -> () -> gymFacade.getTraining(USERNAME, PASSWORD, 1L);
             default -> throw new IllegalArgumentException(operation);
         };
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"profile", "update", "delete", "available", "assignments", "history", "status"})
+    void traineeOperations_rejectAnotherAccount(String operation) {
+        String target = "Other.Trainee";
+        String subject = TRAINEE_JWT.getSubject();
+        Executable invocation = switch (operation) {
+            case "profile" -> () -> gymFacade.getTraineeProfile(subject, target);
+            case "update" -> () -> gymFacade.updateTraineeProfile(TRAINEE_JWT, target, null);
+            case "delete" -> () -> gymFacade.deleteTrainee(subject, target);
+            case "available" -> () -> gymFacade.getAvailableTrainers(subject, target);
+            case "assignments" -> () -> gymFacade.updateTrainersList(subject, target, List.of());
+            case "history" -> () -> gymFacade.getTraineesTrainingList(subject, target, null, null, null, null);
+            case "status" -> () -> gymFacade.changeActiveStatusOfTrainee(TRAINEE_JWT, target, false);
+            default -> throw new IllegalArgumentException(operation);
+        };
+        assertThrows(AuthorizationException.class, invocation);
+        verifyNoInteractions(traineeService, trainingService, revokedTokenService);
+        assertEquals(0L, meterRegistry.get("gym.trainee.training.history.duration").timer().count());
     }
 
     @ParameterizedTest
@@ -489,8 +456,7 @@ class GymFacadeTest {
     @ValueSource(strings = " ")
     void updateTrainee_rejectsMissingTargetUsername(String target) {
         //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-        Executable update = () -> gymFacade.updateTraineeProfile(USERNAME, PASSWORD, target, new UpdateTraineeRequest("Ana", "Lopez", null, null, true));
+        Executable update = () -> gymFacade.updateTraineeProfile(TRAINEE_JWT, target, new UpdateTraineeRequest("Ana", "Lopez", null, null, true));
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class, update);
@@ -500,10 +466,9 @@ class GymFacadeTest {
     @Test
     void updateTraineeProfile_rejectsNullRequest() {
         //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
 
         //Act / Assert
-        assertThrows(IllegalArgumentException.class, () -> gymFacade.updateTraineeProfile(USERNAME,PASSWORD,"target",null));
+        assertThrows(IllegalArgumentException.class, () -> gymFacade.updateTraineeProfile(TRAINEE_JWT, "Ana.Lopez", null));
         verifyNoInteractions(traineeService);
     }
 
@@ -535,11 +500,10 @@ class GymFacadeTest {
     @ValueSource(strings = " ")
     void updateTrainersList_rejectsMissingTraineeUsername(String target) {
         //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class,
-                () -> gymFacade.updateTrainersList(USERNAME,PASSWORD,target,List.of()));
+                () -> gymFacade.updateTrainersList(target, target,List.of()));
         verifyNoInteractions(traineeService);
     }
 
@@ -558,11 +522,10 @@ class GymFacadeTest {
     void getTraineesTrainingList_convertsOptionalDates(String from, String to, LocalDate expectedFrom, LocalDate expectedTo) {
         //Arrange
         List<Training> expected = List.of(new Training());
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         when(trainingService.getTraineesTrainingList("trainee", expectedFrom, expectedTo, "Jorge", "yoga")).thenReturn(expected);
 
         //Act
-        List<Training> result = gymFacade.getTraineesTrainingList(USERNAME,PASSWORD,"trainee",from,to,"Jorge","yoga");
+        List<Training> result = gymFacade.getTraineesTrainingList("trainee", "trainee",from,to,"Jorge","yoga");
 
         //Assert
         assertSame(expected, result);
@@ -598,13 +561,13 @@ class GymFacadeTest {
     @MethodSource("invalidDateFilter")
     void trainingListSearch_rejectsInvalidDates(boolean traineeSearch, boolean invalidFrom) {
         //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
+        if (!traineeSearch) when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
         String from = invalidFrom ? "bad" : null;
         String to = invalidFrom ? null : "bad";
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class, () -> {
-            if (traineeSearch) gymFacade.getTraineesTrainingList(USERNAME,PASSWORD,"trainee",from,to,null,null);
+            if (traineeSearch) gymFacade.getTraineesTrainingList("trainee", "trainee", from, to, null, null);
             else gymFacade.getTrainersTrainingList(USERNAME,PASSWORD,"trainer",from,to,null);
         });
         verifyNoInteractions(trainingService);
@@ -618,11 +581,10 @@ class GymFacadeTest {
     @Test
     void getTraineesTrainingList_rejectsNullUsername() {
         //Arrange
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class,
-                () -> gymFacade.getTraineesTrainingList(USERNAME,PASSWORD,null,null,null,null,null));
+                () -> gymFacade.getTraineesTrainingList(null, null,null,null,null,null));
         verifyNoInteractions(trainingService);
     }
 

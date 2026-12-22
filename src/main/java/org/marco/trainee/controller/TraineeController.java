@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.marco.GymFacade;
-import org.marco.auth.AuthorizationExtractor;
 import org.marco.trainee.dto.*;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
@@ -86,7 +85,7 @@ public class TraineeController {
     @Operation(
             summary = "Get a trainee profile",
             description = "Returns the trainee's profile and assigned trainers.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Trainee profile retrieved.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -94,9 +93,10 @@ public class TraineeController {
             @ApiResponse(responseCode = "400", description = "The username is blank.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee does not exist.",
@@ -108,7 +108,7 @@ public class TraineeController {
     })
     @GetMapping("/trainees/{username}")
     public ResponseEntity<TraineeProfileResponse> getTrainee(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
@@ -127,7 +127,7 @@ public class TraineeController {
     @Operation(
             summary = "Update a trainee profile",
             description = "Updates the trainee's profile and returns the updated details with the assigned trainers.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "First name, last name, and isActive are required. Date of birth (yyyy-MM-dd) and address are optional.",
@@ -141,9 +141,10 @@ public class TraineeController {
             @ApiResponse(responseCode = "400", description = "The request body or a profile field is invalid.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee does not exist.",
@@ -155,7 +156,7 @@ public class TraineeController {
     })
     @PutMapping("/trainees/{username}")
     public ResponseEntity<UpdateTraineeProfileResponse> updateTrainee(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody UpdateTraineeRequest traineeRequest){
@@ -176,13 +177,14 @@ public class TraineeController {
     @Operation(
             summary = "Delete a trainee profile",
             description = "Permanently deletes the trainee account, its training records, and its trainer assignments.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Trainee deleted.",
                     content = @Content),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee does not exist.",
@@ -194,7 +196,7 @@ public class TraineeController {
     })
     @DeleteMapping("/trainees/{username}")
     public ResponseEntity<Void> deleteTrainee(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
@@ -205,14 +207,15 @@ public class TraineeController {
     @Operation(
             summary = "List available trainers for a trainee",
             description = "Returns active trainers who are not assigned to the trainee.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Available trainers retrieved.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             array = @ArraySchema(schema = @Schema(implementation = TrainersListResponse.class)))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee does not exist.",
@@ -224,7 +227,7 @@ public class TraineeController {
     })
     @GetMapping("/trainees/{username}/available-trainers")
     public ResponseEntity<List<TrainersListResponse>> getAvailableTrainers(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username){
 
@@ -237,7 +240,7 @@ public class TraineeController {
     @Operation(
             summary = "Replace a trainee's trainer assignments",
             description = "Replaces the assigned trainers with the supplied list. Send an empty usernames array to clear all assignments.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "The usernames array is required. Each username must be nonblank.",
@@ -251,9 +254,10 @@ public class TraineeController {
             @ApiResponse(responseCode = "400", description = "The usernames list is missing or contains an invalid value.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee or a requested trainer does not exist.",
@@ -268,7 +272,7 @@ public class TraineeController {
     })
     @PutMapping("/trainees/{username}/trainers")
     public ResponseEntity<List<TrainersListResponse>> updateTraineesTrainerList(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody TrainersListRequest trainersListRequest){
@@ -281,7 +285,7 @@ public class TraineeController {
     @Operation(
             summary = "List a trainee's trainings",
             description = "Returns trainings that match the optional date range, trainer name, and training type filters.",
-            security = @SecurityRequirement(name = "basicAuth"))
+            security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Trainee trainings retrieved.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -289,9 +293,10 @@ public class TraineeController {
             @ApiResponse(responseCode = "400", description = "A date filter is invalid or the start date follows the end date.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee or the requested training type does not exist.",
@@ -303,7 +308,7 @@ public class TraineeController {
     })
     @GetMapping("/trainees/{username}/trainings")
     public ResponseEntity<List<TraineeTrainingsListResponse>> getTrainingsFromTrainee(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Parameter(description = "Start date (inclusive).", example = "2026-12-01", schema = @Schema(type = "string", format = "date"))
@@ -324,8 +329,8 @@ public class TraineeController {
 
     @Operation(
             summary = "Set a trainee's active status",
-            description = "Sets the active status to the supplied value. Repeating the same request leaves the status unchanged.",
-            security = @SecurityRequirement(name = "basicAuth"),
+            description = "Sets the active status of the authenticated trainee. Deactivation ends access for that account.",
+            security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
                     description = "The isActive boolean is required.",
@@ -338,9 +343,10 @@ public class TraineeController {
             @ApiResponse(responseCode = "400", description = "The request body or active status is invalid.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid credentials.",
-                    headers = @Header(name = "WWW-Authenticate", description = "HTTP Basic authentication challenge.",
-                            schema = @Schema(type = "string")),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token.",
+                    headers = @Header(name = "WWW-Authenticate", description = "Bearer authentication challenge.",
+                            schema = @Schema(type = "string"))),
+            @ApiResponse(responseCode = "403", description = "The authenticated account does not own this trainee profile.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The trainee does not exist.",
@@ -352,7 +358,7 @@ public class TraineeController {
     })
     @PatchMapping("/trainees/{username}")
     public ResponseEntity<Void> changeActiveStatus(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Username of the trainee.", required = true, example = "Paul.McCartney")
             @PathVariable("username") String username,
             @Valid @RequestBody ChangeStatusRequest request){

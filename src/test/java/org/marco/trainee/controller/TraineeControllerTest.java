@@ -1,5 +1,9 @@
 package org.marco.trainee.controller;
 
+import org.marco.auth.JwtTestSupport;
+import org.marco.user.dto.CreatedUser;
+import org.springframework.security.oauth2.jwt.Jwt;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,7 +12,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.GymFacade;
-import org.marco.auth.AuthorizationExtractor;
 import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee.model.Trainee;
@@ -16,7 +19,6 @@ import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.model.Trainer;
 import org.marco.training.model.Training;
 import org.marco.trainingType.model.TrainingType;
-import org.marco.user.dto.LoginCredentials;
 import org.marco.user.model.User;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -53,17 +55,13 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 class TraineeControllerTest {
     private static final String TARGET_USERNAME = "Ana.Lopez";
     private static final String PROFILE_URL = "/trainees/" + TARGET_USERNAME;
-    private static final String AUTHORIZATION = "Basic test-token";
-    private static final LoginCredentials CREDENTIALS = new LoginCredentials("Test.Operator", "TestPass01");
+    private static final Jwt JWT = JwtTestSupport.jwt(TARGET_USERNAME);
     private static final LocalDate BIRTH_DATE = LocalDate.of(2000, 5, 12);
     private static final LocalDate TRAINING_DATE = LocalDate.of(2026, 12, 2);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Mock
     private GymFacade facade;
-
-    @Mock
-    private AuthorizationExtractor extractor;
 
     @InjectMocks
     private TraineeController controller;
@@ -72,7 +70,7 @@ class TraineeControllerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = standaloneSetup(controller).build();
+        mvc = standaloneSetup(controller).setCustomArgumentResolvers(JwtTestSupport.principal(JWT)).build();
     }
 
     @Test
@@ -81,8 +79,8 @@ class TraineeControllerTest {
         String body = """
                 {"firstName":"Ana","lastName":"Lopez","dateOfBirth":"2000-05-12","address":"Guadalajara"}
                 """;
-        Trainee created = new Trainee(
-                new User("Ana", "Lopez", "Ana.Lopez1", "GeneratedPass01"), BIRTH_DATE, "Guadalajara");
+        CreatedUser created = new CreatedUser(
+                new User("Ana", "Lopez", "Ana.Lopez1", "stored-hash"), "GeneratedPass01");
         when(facade.createTrainee("Ana", "Lopez", "2000-05-12", "Guadalajara")).thenReturn(created);
 
         //Act
@@ -98,21 +96,19 @@ class TraineeControllerTest {
                 {"username":"Ana.Lopez1","password":"GeneratedPass01"}
                 """), responseBody(result));
         verify(facade).createTrainee("Ana", "Lopez", "2000-05-12", "Guadalajara");
-        verifyNoInteractions(extractor);
     }
 
     @Test
     void getTrainee_returnsProfileWithAssignedTrainer() throws Exception {
         //Arrange
-        allowAuthorization();
         Trainee trainee = trainee();
         Trainer trainer = trainer();
-        when(facade.getTraineeProfile(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME))
+        when(facade.getTraineeProfile(JWT.getSubject(), TARGET_USERNAME))
                 .thenReturn(new TraineeAndRelationsDTO(trainee, List.of(new Trainee2Trainer(trainee, trainer))));
 
         //Act
         MvcResult result = mvc.perform(get(PROFILE_URL)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+).andReturn();
 
         //Assert
         assertEquals(200, result.getResponse().getStatus());
@@ -124,13 +120,12 @@ class TraineeControllerTest {
         assertEquals(JSON.readTree("true"), body.path("isActive"));
         assertEquals(expectedTrainers(true), body.path("trainers"));
         assertFalse(body.has("password"));
-        verify(facade).getTraineeProfile(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME);
+        verify(facade).getTraineeProfile(JWT.getSubject(), TARGET_USERNAME);
     }
 
     @Test
     void updateTrainee_passesParsedRequestAndReturnsUpdatedProfile() throws Exception {
         //Arrange
-        allowAuthorization();
         String body = """
                 {"firstName":"Anabel","lastName":"Lopez","dateOfBirth":"2001-06-13","address":"Zapopan","isActive":false}
                 """;
@@ -141,12 +136,12 @@ class TraineeControllerTest {
         user.setActive(false);
         Trainee updated = new Trainee(user, updatedBirthDate, "Zapopan");
         Trainer trainer = trainer();
-        when(facade.updateTraineeProfile(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME, expectedRequest))
+        when(facade.updateTraineeProfile(JWT, TARGET_USERNAME, expectedRequest))
                 .thenReturn(new TraineeAndRelationsDTO(updated, List.of(new Trainee2Trainer(updated, trainer))));
 
         //Act
         MvcResult result = mvc.perform(put(PROFILE_URL)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andReturn();
 
@@ -160,48 +155,45 @@ class TraineeControllerTest {
         assertEquals("Zapopan", response.path("address").stringValue());
         assertEquals(JSON.readTree("false"), response.path("isActive"));
         assertEquals(expectedTrainers(true), response.path("trainers"));
-        verify(facade).updateTraineeProfile(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME, expectedRequest);
+        verify(facade).updateTraineeProfile(JWT, TARGET_USERNAME, expectedRequest);
     }
 
     @Test
     void deleteTrainee_passesTargetUsernameAndReturnsEmptyBody() throws Exception {
         //Arrange
-        allowAuthorization();
 
         //Act
         MvcResult result = mvc.perform(delete(PROFILE_URL)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+).andReturn();
 
         //Assert
         assertEquals(200, result.getResponse().getStatus());
         assertEquals("", result.getResponse().getContentAsString());
-        verify(facade).deleteTrainee(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME);
+        verify(facade).deleteTrainee(JWT.getSubject(), TARGET_USERNAME);
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void getAvailableTrainers_returnsFacadeResults(boolean hasTrainers) throws Exception {
         //Arrange
-        allowAuthorization();
         List<Trainer> trainers = hasTrainers ? List.of(trainer()) : List.of();
-        when(facade.getAvailableTrainers(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME))
+        when(facade.getAvailableTrainers(JWT.getSubject(), TARGET_USERNAME))
                 .thenReturn(trainers);
 
         //Act
         MvcResult result = mvc.perform(get(PROFILE_URL + "/available-trainers")
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)).andReturn();
+).andReturn();
 
         //Assert
         assertEquals(200, result.getResponse().getStatus());
         assertEquals(expectedTrainers(hasTrainers), responseBody(result));
-        verify(facade).getAvailableTrainers(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME);
+        verify(facade).getAvailableTrainers(JWT.getSubject(), TARGET_USERNAME);
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void updateTraineesTrainerList_passesUsernamesAndReturnsAssignments(boolean assignsTrainer) throws Exception {
         //Arrange
-        allowAuthorization();
         String body = assignsTrainer ? """
                 {"usernames":["Luis.Perez"]}
                 """ : """
@@ -209,19 +201,19 @@ class TraineeControllerTest {
                 """;
         List<String> usernames = assignsTrainer ? List.of("Luis.Perez") : List.of();
         List<Trainer> trainers = assignsTrainer ? List.of(trainer()) : List.of();
-        when(facade.updateTrainersList(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME, usernames))
+        when(facade.updateTrainersList(JWT.getSubject(), TARGET_USERNAME, usernames))
                 .thenReturn(trainers);
 
         //Act
         MvcResult result = mvc.perform(put(PROFILE_URL + "/trainers")
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andReturn();
 
         //Assert
         assertEquals(200, result.getResponse().getStatus());
         assertEquals(expectedTrainers(assignsTrainer), responseBody(result));
-        verify(facade).updateTrainersList(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME, usernames);
+        verify(facade).updateTrainersList(JWT.getSubject(), TARGET_USERNAME, usernames);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -229,13 +221,12 @@ class TraineeControllerTest {
     void getTrainingsFromTrainee_passesFiltersAndMapsTraining(
             String scenario, String from, String to, String trainerName, String trainingType) throws Exception {
         //Arrange
-        allowAuthorization();
         Training training = new Training(trainee(), trainer(), "Morning yoga",
                 new TrainingType("Yoga"), TRAINING_DATE, 60);
-        when(facade.getTraineesTrainingList(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME,
+        when(facade.getTraineesTrainingList(JWT.getSubject(), TARGET_USERNAME,
                 from, to, trainerName, trainingType)).thenReturn(List.of(training));
-        MockHttpServletRequestBuilder request = get(PROFILE_URL + "/trainings")
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION);
+        MockHttpServletRequestBuilder request = get(PROFILE_URL + "/trainings");
+
         if (from != null) {
             request.param("from", from).param("to", to)
                     .param("trainerName", trainerName).param("trainingType", trainingType);
@@ -249,7 +240,7 @@ class TraineeControllerTest {
         assertEquals(JSON.readTree("""
                 [{"name":"Morning yoga","date":"2026-12-02","type":{"id":null,"name":"Yoga"},"duration":60,"trainer":"Luis Perez"}]
                 """), responseBody(result));
-        verify(facade).getTraineesTrainingList(CREDENTIALS.username(), CREDENTIALS.password(), TARGET_USERNAME,
+        verify(facade).getTraineesTrainingList(JWT.getSubject(), TARGET_USERNAME,
                 from, to, trainerName, trainingType);
     }
 
@@ -264,21 +255,20 @@ class TraineeControllerTest {
     @ValueSource(booleans = {true, false})
     void changeActiveStatus_passesRequestedStatusAndReturnsEmptyBody(boolean isActive) throws Exception {
         //Arrange
-        allowAuthorization();
         String body = """
                 {"isActive":%s}
                 """.formatted(isActive);
 
         //Act
         MvcResult result = mvc.perform(patch(PROFILE_URL)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andReturn();
 
         //Assert
         assertEquals(200, result.getResponse().getStatus());
         assertEquals("", result.getResponse().getContentAsString());
-        verify(facade).changeActiveStatusOfTrainee(CREDENTIALS.username(), CREDENTIALS.password(),
+        verify(facade).changeActiveStatusOfTrainee(JWT,
                 TARGET_USERNAME, isActive);
     }
 
@@ -288,7 +278,7 @@ class TraineeControllerTest {
             String scenario, HttpMethod method, String url, String body) throws Exception {
         //Arrange
         MockHttpServletRequestBuilder request = request(method, url)
-                .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION)
+
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
 
@@ -298,7 +288,7 @@ class TraineeControllerTest {
         //Assert
         assertEquals(400, result.getResponse().getStatus());
         assertInstanceOf(MethodArgumentNotValidException.class, result.getResolvedException());
-        verifyNoInteractions(facade, extractor);
+        verifyNoInteractions(facade);
     }
 
     private static Stream<Arguments> invalidRequests() {
@@ -311,10 +301,6 @@ class TraineeControllerTest {
                 Arguments.of("null trainer list", HttpMethod.PUT, PROFILE_URL + "/trainers", "{\"usernames\":null}"),
                 Arguments.of("blank trainer username", HttpMethod.PUT, PROFILE_URL + "/trainers", "{\"usernames\":[\" \"]}")
         );
-    }
-
-    private void allowAuthorization() {
-        when(extractor.extractAuthorization(AUTHORIZATION)).thenReturn(CREDENTIALS);
     }
 
     private static Trainee trainee() {

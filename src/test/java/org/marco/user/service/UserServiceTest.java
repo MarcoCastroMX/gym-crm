@@ -1,5 +1,10 @@
 package org.marco.user.service;
 
+import org.marco.user.dto.CreatedUser;
+import org.mockito.Spy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
@@ -38,6 +43,9 @@ class UserServiceTest {
     @Mock
     private PasswordGenerator passwordGenerator;
 
+    @Spy
+    private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
     @InjectMocks
     private UserService userService;
 
@@ -50,7 +58,7 @@ class UserServiceTest {
         when(userDao.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         //Act
-        User result = userService.createUser("Ana", "Lopez");
+        CreatedUser result = userService.createUser("Ana", "Lopez");
 
         //Assert
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
@@ -59,9 +67,10 @@ class UserServiceTest {
         assertEquals("Ana", savedUser.getFirstName());
         assertEquals("Lopez", savedUser.getLastName());
         assertEquals("Ana.Lopez2", savedUser.getUsername());
-        assertEquals("TestPass01", savedUser.getPassword());
+        assertEquals("TestPass01", result.rawPassword());
+        assertTrue(passwordEncoder.matches(result.rawPassword(), savedUser.getPassword()));
         assertTrue(savedUser.isActive());
-        assertSame(savedUser, result);
+        assertSame(savedUser, result.user());
     }
 
     @Test
@@ -91,7 +100,7 @@ class UserServiceTest {
 
         //Assert
         assertSame(user, result);
-        assertEquals("NewPass01", result.getPassword());
+        assertTrue(passwordEncoder.matches("NewPass01", result.getPassword()));
         assertEquals("Ana.Lopez", result.getUsername());
         verify(userDao).findByUsername("Ana.Lopez");
     }
