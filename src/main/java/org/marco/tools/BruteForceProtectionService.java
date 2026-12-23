@@ -1,5 +1,7 @@
 package org.marco.tools;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -10,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class BruteForceProtectionService {
 
+    private static final Logger LOGGER = LogManager.getLogger(BruteForceProtectionService.class);
     private static final int MAX_ATTEMPT = 3;
     private static final long LOCK_TIME = TimeUnit.MINUTES.toMillis(5);
 
@@ -29,8 +32,8 @@ public class BruteForceProtectionService {
         attempts.remove(key);
     }
 
-    public void loginFailed(String usename) {
-        attempts.compute(usename, (key, current) ->{
+    public void loginFailed(String username) {
+        attempts.compute(username, (key, current) -> {
             long now = clock.millis();
             int failures = 1;
 
@@ -44,8 +47,12 @@ public class BruteForceProtectionService {
                 }
             }
 
-            Long lockedUnil = failures >= 3 ? now + LOCK_TIME : null;
-            return new LoginAttemptState(failures,lockedUnil);
+            if (failures >= MAX_ATTEMPT) {
+                LOGGER.warn("Login temporarily locked | reason=LOGIN_LOCKOUT");
+                return new LoginAttemptState(failures, now + LOCK_TIME);
+            }
+
+            return new LoginAttemptState(failures, null);
         });
     }
 

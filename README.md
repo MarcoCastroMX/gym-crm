@@ -32,6 +32,17 @@ Use credentials scoped to each database and keep them out of the repository. Giv
 
 ## Build and run
 
+Set `JWT_SECRET_KEY` for every profile. It must contain a Base64-encoded random key of at least 32 bytes. To generate a key for a local PowerShell session:
+
+```powershell
+$jwtKeyBytes = [byte[]]::new(32)
+$jwtRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $jwtRandom.GetBytes($jwtKeyBytes) } finally { $jwtRandom.Dispose() }
+$env:JWT_SECRET_KEY = [Convert]::ToBase64String($jwtKeyBytes)
+```
+
+Supply the key through the environment or secret store for the selected profile. Generating a new key invalidates tokens signed with the previous key.
+
 ```powershell
 mvn clean verify
 java -jar target/gym-crm-project-1.0-SNAPSHOT.jar --spring.profiles.active=local
@@ -46,6 +57,30 @@ mysql --user=schema_admin --password --database=gym_crm_prod --execute="source g
 ```
 
 Set the corresponding connection variables and replace `local` in the launch command with `dev`, `stg`, or `prod`. For shared deployments, provision schema changes before starting the application. After Hibernate creates or validates the schema, the application inserts any missing training types. The repository tests use H2 and run independently of these MySQL profiles.
+
+## Verify the login and logout flow
+
+Run these PowerShell commands against the local instance with a practice database:
+
+```powershell
+$gymBaseUrl = 'http://localhost:8080'
+$trainee = Invoke-RestMethod -Method Post -Uri "$gymBaseUrl/trainees" -ContentType 'application/json' -Body (@{
+    firstName = 'Login'
+    lastName = 'Demo'
+} | ConvertTo-Json)
+$login = Invoke-RestMethod -Method Post -Uri "$gymBaseUrl/login" -ContentType 'application/json' -Body (@{
+    username = $trainee.username
+    password = $trainee.password
+} | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($login.accessToken)" }
+
+(Invoke-WebRequest -Uri "$gymBaseUrl/types" -Headers $headers).StatusCode # 200
+(Invoke-WebRequest -Method Post -Uri "$gymBaseUrl/logout" -Headers $headers).StatusCode # 204
+# PowerShell 7+
+(Invoke-WebRequest -Uri "$gymBaseUrl/types" -Headers $headers -SkipHttpErrorCheck).StatusCode # 401
+```
+
+Invalid credentials and inactive accounts receive the same `401` response. Three unsuccessful login attempts trigger a five-minute lockout.
 
 ## Allow a browser frontend to call the API
 

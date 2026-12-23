@@ -2,6 +2,7 @@ package org.marco.user.controller;
 
 import org.mockito.Mockito;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.marco.auth.JwtTestSupport;
 import org.marco.user.service.UserService;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,14 +61,24 @@ class UserControllerTest {
                 .setControllerAdvice(new GlobalExcepcionHandler()).build();
     }
 
-    @Test
-    void login_badCredentialsReturnsProblemDetail() throws Exception {
-        Mockito.doThrow(new BadCredentialsException("Invalid credentials"))
-                .when(userService).login("Ana.Lopez", "wrong");
-        var result = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"Ana.Lopez\",\"password\":\"wrong\"}")).andReturn();
-        assertEquals(401, result.getResponse().getStatus());
-        assertEquals("Invalid credentials", JSON.readTree(result.getResponse().getContentAsString()).path("detail").stringValue());
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void login_wrongPasswordAndDisabledAccountReturnSameProblemDetail(boolean disabled) throws Exception {
+        var failure = disabled
+                ? new DisabledException("Account is disabled")
+                : new BadCredentialsException("Password does not match");
+        when(userService.login("Ana.Lopez", "ExamplePass42")).thenThrow(failure);
+
+        var response = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"username":"Ana.Lopez","password":"ExamplePass42"}
+                        """)).andReturn().getResponse();
+
+        assertEquals(401, response.getStatus());
+        assertEquals(MediaType.APPLICATION_PROBLEM_JSON_VALUE, response.getContentType());
+        var problem = JSON.readTree(response.getContentAsString());
+        assertEquals("Invalid credentials", problem.path("detail").stringValue());
+        assertTrue(problem.path("accessToken").isMissingNode());
     }
 
     @Test
