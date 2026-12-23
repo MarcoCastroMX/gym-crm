@@ -7,5 +7,9 @@ import java.util.Optional;
 public interface UserDao {
     User save(User user);
     Optional<User> findByUsername(String username);
-    Boolean isActiveAndTokenNotRevoked(String username, String jti);
+    TokenAccess findTokenAccess(String username, String jti);
+
+    enum TokenAccess {
+        ALLOWED, REVOKED, ACCOUNT_UNAVAILABLE
+    }
 }

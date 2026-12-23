@@ -1,6 +1,9 @@
 package org.marco.config;
 
+import org.marco.logging.TransactionLoggingFilter;
 import org.marco.user.repository.UserDao;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +22,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -41,6 +43,14 @@ public class SecurityConfig {
     private String secretKeyString;
 
     private UserDao userDao;
+
+    @Bean
+    public FilterRegistrationBean<TransactionLoggingFilter> transactionLoggingRegistration(
+            TransactionLoggingFilter filter, SecurityFilterProperties securityFilterProperties) {
+        var registration = new FilterRegistrationBean<>(filter);
+        registration.setOrder(securityFilterProperties.getOrder() - 1);
+        return registration;
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, Environment environment,
@@ -109,24 +119,28 @@ public class SecurityConfig {
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
-        OAuth2TokenValidator<Jwt> accountValidator = jwt ->{
+        OAuth2TokenValidator<Jwt> standardValidator = JwtValidators.createDefaultWithIssuer("gym-crm");
+        decoder.setJwtValidator(jwt -> {
+            var standardResult = standardValidator.validate(jwt);
+            if (standardResult.hasErrors()) {
+                return standardResult;
+            }
+
             String username = jwt.getSubject();
             String jti = jwt.getId();
-
-            if(username == null || username.isBlank() || jti == null || jti.isBlank() || jwt.getExpiresAt() == null){
+            if (username == null || username.isBlank() || jti == null || jti.isBlank() || jwt.getExpiresAt() == null) {
                 return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
             }
 
-            return userDao.isActiveAndTokenNotRevoked(username,jti)
-                    ? OAuth2TokenValidatorResult.success()
-                    : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
-
-        };
-
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer("gym-crm"),
-                accountValidator
-        ));
+            return switch (userDao.findTokenAccess(username, jti)) {
+                case ALLOWED -> OAuth2TokenValidatorResult.success();
+                case REVOKED -> {
+                    TransactionLoggingFilter.markJwtRevoked();
+                    yield OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+                }
+                case ACCOUNT_UNAVAILABLE -> OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+            };
+        });
 
         return decoder;
     }

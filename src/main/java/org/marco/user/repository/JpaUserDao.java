@@ -29,22 +29,22 @@ public class JpaUserDao implements UserDao {
     }
 
     @Override
-    public Boolean isActiveAndTokenNotRevoked(String username, String jti) {
-        long rows = em.createQuery("""
-            SELECT COUNT(u)
-            FROM User u
-            WHERE u.username = :username
-              AND u.isActive = true
-              AND NOT EXISTS (
-                  SELECT t.jwtTokenId
-                  FROM RevokedToken t
-                  WHERE t.jwtTokenId = :jti
-              )
-        """,Long.class)
-                .setParameter("username",username)
-                .setParameter("jti",jti)
-                .getSingleResult();
-
-        return rows != 0;
+    public TokenAccess findTokenAccess(String username, String jti) {
+        return em.createQuery("""
+                SELECT CASE
+                    WHEN EXISTS (SELECT 1 FROM RevokedToken t WHERE t.jwtTokenId = :jti) THEN 'REVOKED'
+                    WHEN u.isActive = true THEN 'ALLOWED'
+                    ELSE 'ACCOUNT_UNAVAILABLE'
+                END
+                FROM User u
+                WHERE u.username = :username
+                """, String.class)
+                .setParameter("username", username)
+                .setParameter("jti", jti)
+                .getResultList()
+                .stream()
+                .findFirst()
+                .map(TokenAccess::valueOf)
+                .orElse(TokenAccess.ACCOUNT_UNAVAILABLE);
     }
 }

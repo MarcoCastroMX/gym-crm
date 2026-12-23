@@ -107,6 +107,20 @@ class UserServiceTest {
     }
 
     @Test
+    void login_authenticationSystemFailureDoesNotCountAttemptOrIssueToken() {
+        var failure = new IllegalStateException("Authentication backend unavailable");
+        when(authenticationManager.authenticate(any())).thenThrow(failure);
+
+        var thrown = assertThrows(IllegalStateException.class,
+                () -> userService.login("Ana.Lopez", "ExamplePass42"));
+
+        assertSame(failure, thrown);
+        verify(bruteForceProtectionService, never()).loginFailed(any());
+        verify(bruteForceProtectionService, never()).loginSucceeded(any());
+        verifyNoInteractions(jwtEncoder);
+    }
+
+    @Test
     void login_blockedAccountDoesNotAuthenticate() {
         when(bruteForceProtectionService.isBlocked("Ana.Lopez")).thenReturn(true);
         assertThrows(TooManyAttemptsException.class,

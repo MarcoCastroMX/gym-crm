@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.marco.GymFacade;
 import org.marco.exception.GlobalExcepcionHandler;
+import org.marco.exception.TooManyAttemptsException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -66,6 +68,35 @@ class UserControllerTest {
                 .content("{\"username\":\"Ana.Lopez\",\"password\":\"wrong\"}")).andReturn();
         assertEquals(401, result.getResponse().getStatus());
         assertEquals("Invalid credentials", JSON.readTree(result.getResponse().getContentAsString()).path("detail").stringValue());
+    }
+
+    @Test
+    void login_blockedAccountReturnsUnauthorizedProblemDetail() throws Exception {
+        String message = "You have been temporarily locked due to too many failed login attempts";
+        when(userService.login("Ana.Lopez", "ExamplePass42"))
+                .thenThrow(new TooManyAttemptsException(message));
+
+        var response = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"username":"Ana.Lopez","password":"ExamplePass42"}
+                        """)).andReturn().getResponse();
+
+        assertEquals(401, response.getStatus());
+        assertEquals(MediaType.APPLICATION_PROBLEM_JSON_VALUE, response.getContentType());
+        var problem = JSON.readTree(response.getContentAsString());
+        assertEquals(message, problem.path("detail").stringValue());
+        assertTrue(problem.path("accessToken").isMissingNode());
+    }
+
+    @Test
+    void login_malformedJsonReturnsBadRequestWithoutCallingService() throws Exception {
+        var response = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":")).andReturn().getResponse();
+
+        assertEquals(400, response.getStatus());
+        assertEquals("Request body is missing or unreadable",
+                JSON.readTree(response.getContentAsString()).path("detail").stringValue());
+        verifyNoInteractions(userService);
     }
 
     @ParameterizedTest
