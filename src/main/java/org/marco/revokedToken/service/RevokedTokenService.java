@@ -9,12 +9,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
-import java.util.Optional;
+import java.time.Clock;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 public class RevokedTokenService {
 
     private RevokedTokenDao revokedTokenDao;
+    private final Clock clock;
+
+    public RevokedTokenService() {
+        this(Clock.systemUTC());
+    }
+
+    RevokedTokenService(Clock clock) {
+        this.clock = clock;
+    }
 
     private static final Logger LOGGER = LogManager.getLogger();
 
@@ -29,15 +39,10 @@ public class RevokedTokenService {
         return token;
     }
 
-    public Boolean isRevoked(String jti){
-        requireTokenId(jti);
-        Optional<RevokedToken> token = revokedTokenDao.findByTokenId(jti);
-        return token.isPresent();
-    }
-
+    @Scheduled(fixedDelay = 300000)
     @Transactional
     public void deleteAllExpiredTokens(){
-        int number = revokedTokenDao.deleteAllExpiredTokens();
+        int number = revokedTokenDao.deleteAllExpiredTokens(Date.from(clock.instant().minusSeconds(60)));
         LOGGER.info("Has been deleted {} expired tokens",number);
     }
 

@@ -104,7 +104,7 @@ paths:
       tags:
         - "Trainees"
       summary: "Update a trainee profile"
-      description: "Updates the trainee's profile and returns the updated details with the assigned trainers."
+      description: "Updates the trainee's profile and returns the updated details with the assigned trainers. Deactivation ends access for that account."
       parameters:
         - $ref: "#/components/parameters/TraineeUsername"
       requestBody:
@@ -639,9 +639,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
-          description: "The request body is missing or unreadable."
+          description: "The request body is missing, unreadable, or contains blank credentials."
           content:
             "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: "Invalid credentials or temporarily locked account."
+          content:
+            application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "500":

@@ -1,5 +1,14 @@
 package org.marco.user.service;
 
+import java.time.Duration;
+import org.marco.exception.TooManyAttemptsException;
+import org.marco.tools.BruteForceProtectionService;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.marco.user.dto.CreatedUser;
 import org.mockito.Spy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -60,6 +69,50 @@ class UserServiceTest {
 
     @Mock
     private RevokedTokenService revokedTokenService;
+
+    @Mock private AuthenticationManager authenticationManager;
+    @Mock private JwtEncoder jwtEncoder;
+    @Mock private BruteForceProtectionService bruteForceProtectionService;
+
+    @Test
+    void login_authenticatesAndIssuesToken() {
+        when(authenticationManager.authenticate(any())).thenReturn(
+                UsernamePasswordAuthenticationToken.authenticated(
+                        "Ana.Lopez", null, List.of()));
+        when(jwtEncoder.encode(any())).thenReturn(JwtTestSupport.jwt("Ana.Lopez"));
+        assertEquals(JwtTestSupport.jwt("Ana.Lopez").getTokenValue(), userService.login("Ana.Lopez", "password"));
+        var credentials = ArgumentCaptor.forClass(Authentication.class);
+        verify(authenticationManager).authenticate(credentials.capture());
+        assertEquals("Ana.Lopez", credentials.getValue().getName());
+        assertEquals("password", credentials.getValue().getCredentials());
+        var parameters = ArgumentCaptor.forClass(JwtEncoderParameters.class);
+        verify(jwtEncoder).encode(parameters.capture());
+        var claims = parameters.getValue().getClaims();
+        assertEquals("Ana.Lopez", claims.getSubject());
+        assertEquals("gym-crm", claims.getClaims().get("iss"));
+        assertEquals(3600, Duration.between(claims.getIssuedAt(), claims.getExpiresAt()).getSeconds());
+        assertTrue(claims.getId() != null && !claims.getId().isBlank());
+        verify(bruteForceProtectionService).loginSucceeded("Ana.Lopez");
+    }
+
+    @Test
+    void login_badCredentialsCountsFailureWithoutIssuingToken() {
+        when(authenticationManager.authenticate(any())).thenThrow(
+                new BadCredentialsException("Invalid credentials"));
+        assertThrows(BadCredentialsException.class,
+                () -> userService.login("Ana.Lopez", "wrong"));
+        verify(bruteForceProtectionService).loginFailed("Ana.Lopez");
+        verify(bruteForceProtectionService, never()).loginSucceeded(any());
+        verifyNoInteractions(jwtEncoder);
+    }
+
+    @Test
+    void login_blockedAccountDoesNotAuthenticate() {
+        when(bruteForceProtectionService.isBlocked("Ana.Lopez")).thenReturn(true);
+        assertThrows(TooManyAttemptsException.class,
+                () -> userService.login("Ana.Lopez", "password"));
+        verifyNoInteractions(authenticationManager, jwtEncoder);
+    }
 
     @InjectMocks
     private UserService userService;

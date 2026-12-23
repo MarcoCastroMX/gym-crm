@@ -2,7 +2,6 @@ package org.marco;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.marco.auth.AuthenticationService;
 import org.marco.monitoring.metrics.TrainingMetrics;
 import org.marco.exception.AuthorizationException;
 import org.marco.revokedToken.service.RevokedTokenService;
@@ -11,7 +10,6 @@ import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee2trainer.model.Trainee2Trainer;
 import org.marco.trainer.dto.TrainerAndRelationsDTO;
 import org.marco.trainer.dto.UpdateTrainerRequest;
-import org.marco.exception.AuthenticationException;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainer.model.Trainer;
 import org.marco.training.dto.RegisterTrainingRequest;
@@ -19,8 +17,6 @@ import org.marco.training.model.Training;
 import org.marco.trainee.service.TraineeService;
 import org.marco.trainer.service.TrainerService;
 import org.marco.training.service.TrainingService;
-import org.marco.trainingType.model.TrainingType;
-import org.marco.trainingType.service.TrainingTypeService;
 import org.marco.user.dto.CreatedUser;
 import org.marco.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -43,18 +38,16 @@ public class GymFacade {
     private final TrainerService trainerService;
     private final TrainingService trainingService;
     private final UserService userService;
-    private final AuthenticationService auth;
     private final TrainingMetrics metrics;
     private final RevokedTokenService revokedTokenService;
 
     @Autowired
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService, UserService userService, AuthenticationService auth, TrainingMetrics metrics, RevokedTokenService revokedTokenService) {
+                     TrainingService trainingService, UserService userService, TrainingMetrics metrics, RevokedTokenService revokedTokenService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
         this.userService = userService;
-        this.auth = auth;
         this.metrics = metrics;
         this.revokedTokenService = revokedTokenService;
     }
@@ -208,17 +201,6 @@ public class GymFacade {
         }
 
         return trainer;
-    }
-
-    public Training getTraining(String username, String password, long id) {
-        requireAuthentication(username, password);
-        return trainingService.getTraining(id);
-    }
-
-    private void requireAuthentication(String username, String password) {
-        if (!auth.authorize(username, password)) {
-            throw new AuthenticationException();
-        }
     }
 
     private void requireNonBlank(String value, String operation, String field, String message) {

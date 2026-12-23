@@ -1,5 +1,7 @@
 package org.marco.user.controller;
 
+import jakarta.validation.Valid;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -46,16 +48,19 @@ public class UserController {
             @ApiResponse(responseCode = "200", description = "Access token issued.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = LoginResponse.class))),
-            @ApiResponse(responseCode = "400", description = "The request body is missing or unreadable.",
+            @ApiResponse(responseCode = "400", description = "The request body is missing, unreadable, or contains blank credentials.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "500", description = "An unexpected error occurred.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     })
+    @ApiResponse(responseCode = "401", description = "Invalid credentials or temporarily locked account.",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
-            @RequestBody LoginCredentials loginCredentials){
+            @Valid @RequestBody LoginCredentials loginCredentials){
 
         String token = userService.login(loginCredentials.username(),loginCredentials.password());
         return ResponseEntity.ok(new LoginResponse(token));

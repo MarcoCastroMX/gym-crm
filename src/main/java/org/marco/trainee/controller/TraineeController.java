@@ -23,7 +23,6 @@ import org.marco.training.dto.TraineeTrainingsListResponse;
 import org.marco.training.model.Training;
 import org.marco.user.dto.ChangeStatusRequest;
 import org.marco.user.dto.CreatedUser;
-import org.marco.user.dto.LoginCredentials;
 import org.marco.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -126,7 +125,7 @@ public class TraineeController {
 
     @Operation(
             summary = "Update a trainee profile",
-            description = "Updates the trainee's profile and returns the updated details with the assigned trainers.",
+            description = "Updates the trainee's profile and returns the updated details with the assigned trainers. Deactivation ends access for that account.",
             security = @SecurityRequirement(name = "bearerAuth"),
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
@@ -317,7 +316,7 @@ public class TraineeController {
             @RequestParam(value = "to",required = false) String to,
             @Parameter(description = "Filter by trainer name.", example = "Liam Gallagher")
             @RequestParam(value = "trainerName", required = false) String trainerName,
-            @Parameter(description = "Filter by training type name.", example = "Yoga")
+            @Parameter(description = "Filter by training type name.", example = "yoga")
             @RequestParam(value = "trainingType", required = false) String trainingType){
 
         List<Training> trainings = gymFacade.getTraineesTrainingList(jwt.getSubject(),username,from,to,trainerName,trainingType);

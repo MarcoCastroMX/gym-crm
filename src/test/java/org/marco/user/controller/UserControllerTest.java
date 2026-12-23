@@ -1,5 +1,7 @@
 package org.marco.user.controller;
 
+import org.mockito.Mockito;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.marco.auth.JwtTestSupport;
 import org.marco.user.service.UserService;
 import static org.mockito.ArgumentMatchers.any;
@@ -54,6 +56,24 @@ class UserControllerTest {
         mvc = standaloneSetup(controller)
                 .setCustomArgumentResolvers(JwtTestSupport.principal(JWT))
                 .setControllerAdvice(new GlobalExcepcionHandler()).build();
+    }
+
+    @Test
+    void login_badCredentialsReturnsProblemDetail() throws Exception {
+        Mockito.doThrow(new BadCredentialsException("Invalid credentials"))
+                .when(userService).login("Ana.Lopez", "wrong");
+        var result = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"Ana.Lopez\",\"password\":\"wrong\"}")).andReturn();
+        assertEquals(401, result.getResponse().getStatus());
+        assertEquals("Invalid credentials", JSON.readTree(result.getResponse().getContentAsString()).path("detail").stringValue());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"username\":\"Ana.Lopez\"}", "{\"username\":\" \",\"password\":\" \"}"})
+    void login_missingCredentialsReturnsBadRequest(String body) throws Exception {
+        var result = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        assertEquals(400, result.getResponse().getStatus());
+        verifyNoInteractions(userService);
     }
 
     @Test

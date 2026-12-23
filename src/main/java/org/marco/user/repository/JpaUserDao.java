@@ -29,11 +29,6 @@ public class JpaUserDao implements UserDao {
     }
 
     @Override
-    public void deleteUser(User user) {
-        em.remove(user);
-    }
-
-    @Override
     public Boolean isActiveAndTokenNotRevoked(String username, String jti) {
         long rows = em.createQuery("""
             SELECT COUNT(u)

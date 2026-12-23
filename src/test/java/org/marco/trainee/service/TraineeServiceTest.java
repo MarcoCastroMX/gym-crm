@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.exception.EntityNotFoundException;
@@ -137,34 +136,7 @@ class TraineeServiceTest {
         assertThrows(EntityNotFoundException.class, update);
     }
 
-    @Test
-    void changePassword_whenValid_updatesUsersPassword() {
-        //Arrange
-        Trainee trainee = existingTrainee();
-        String newPassword = "TestPass02";
-        when(traineeDao.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
-        //Act
-        Trainee result = traineeService.changePassword(USERNAME, newPassword);
-
-        //Assert
-        assertSame(trainee, result);
-        assertEquals(newPassword, result.getUser().getPassword());
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    void changePassword_whenNullOrEmpty_rejectsBeforeLookup(String newPassword) {
-        //Arrange
-        String username = USERNAME;
-
-        //Act
-        Executable change = () -> traineeService.changePassword(username, newPassword);
-
-        //Assert
-        assertThrows(IllegalArgumentException.class, change);
-        verifyNoInteractions(traineeDao);
-    }
 
     @ParameterizedTest
     @CsvSource({"false, true", "true, false", "true, true", "false, false"})

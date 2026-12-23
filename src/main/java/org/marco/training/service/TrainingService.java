@@ -53,16 +53,6 @@ public class TrainingService {
         return created;
     }
 
-    public Training getTraining(long id){
-        Optional<Training> query = trainingDao.findById(id);
-        if(query.isEmpty()){
-            LOGGER.warn("Training not found: id={}", id);
-            throw new EntityNotFoundException("Training");
-        }
-        LOGGER.debug("Training found with id: {}", id);
-        return query.get();
-    }
-
     public List<Training> getTraineesTrainingList(String username, LocalDate from, LocalDate to, String trainerName, String trainingType){
         Trainee trainee = traineeService.getTrainee(username);
         TrainingType type = null;

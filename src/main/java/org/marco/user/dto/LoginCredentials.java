@@ -1,7 +1,9 @@
 package org.marco.user.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public record LoginCredentials(
-        String username,
-        String password
+        @NotBlank(message = "Username is required") String username,
+        @NotBlank(message = "Password is required") String password
 ) {
 }

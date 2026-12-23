@@ -58,3 +58,7 @@ $env:CORS_ALLOWED_ORIGINS = 'http://localhost:3000'
 ```
 
 The policy covers the business API routes and allows `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`. Browser requests can send `Authorization` and `Content-Type`, and read the `Location` response header. The API uses Bearer tokens in the `Authorization` header and does not enable cross-origin cookie credentials. A browser preflight for an allowed origin can succeed without a token. The subsequent request to a protected route must still include a valid Bearer token.
+
+## Revoked token cleanup
+
+A background task removes expired revocations every five minutes. Revocations are retained for an additional 60 seconds after expiration to cover the JWT validator clock tolerance.

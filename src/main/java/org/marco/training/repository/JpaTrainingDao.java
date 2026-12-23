@@ -15,7 +15,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 @Repository
 public class JpaTrainingDao implements TrainingDao{
@@ -27,15 +26,6 @@ public class JpaTrainingDao implements TrainingDao{
     public Training createTraining(Training training) {
         em.persist(training);
         return training;
-    }
-
-    @Override
-    public Optional<Training> findById(Long id) {
-        Training value = em.find(Training.class, id);
-        if(value == null){
-            return Optional.empty();
-        }
-        return Optional.of(value);
     }
 
     @Override

@@ -86,22 +86,6 @@ class JpaUserDaoTest {
         assertFalse(result.isPresent());
     }
 
-    @Test
-    void deleteUser_removesManagedUser() {
-        //Arrange
-        User user = new User("Ana", "Lopez", "Ana.Lopez", "Pass12345");
-        em.persist(user);
-        em.flush();
-        Long id = user.getId();
-
-        //Act
-        userDao.deleteUser(user);
-        em.flush();
-        em.clear();
-
-        //Assert
-        assertNull(em.find(User.class, id));
-    }
 
     @Test
     void save_rejectsDuplicateUsername() {

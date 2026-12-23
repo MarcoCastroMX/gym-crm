@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
-import org.marco.auth.AuthenticationService;
 import org.marco.monitoring.metrics.TrainingMetrics;
 import org.marco.user.service.UserService;
 import org.marco.training.dto.RegisterTrainingRequest;
@@ -30,7 +29,6 @@ import org.marco.trainee.dto.TraineeAndRelationsDTO;
 import org.marco.trainee.dto.UpdateTraineeRequest;
 import org.marco.trainee.model.Trainee;
 import org.marco.trainer.dto.UpdateTrainerRequest;
-import org.marco.exception.AuthenticationException;
 import org.marco.trainee.service.TraineeService;
 import org.marco.trainer.model.Trainer;
 import org.marco.trainer.service.TrainerService;
@@ -53,9 +51,7 @@ class GymFacadeTest {
     private static final Jwt TRAINEE_JWT = JwtTestSupport.jwt("Ana.Lopez");
     private static final String TRAINER_USERNAME = "Luis.Perez";
     private static final Jwt TRAINER_JWT = JwtTestSupport.jwt(TRAINER_USERNAME);
-    private static final String PASSWORD = "test-pass1";
 
-    @Mock private AuthenticationService auth;
     @Mock private TraineeService traineeService;
     @Mock private TrainerService trainerService;
     @Mock private TrainingService trainingService;
@@ -69,7 +65,7 @@ class GymFacadeTest {
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
         gymFacade = new GymFacade(traineeService, trainerService, trainingService,
-                userService, auth, new TrainingMetrics(meterRegistry), revokedTokenService);
+                userService, new TrainingMetrics(meterRegistry), revokedTokenService);
     }
 
     @AfterEach
@@ -90,7 +86,6 @@ class GymFacadeTest {
         //Assert
         assertSame(created, result);
         verify(traineeService).createTrainee("Ana", "Lopez", date, "Mexico City");
-        verifyNoInteractions(auth);
     }
 
     @Test
@@ -105,7 +100,6 @@ class GymFacadeTest {
         //Assert
         assertSame(created, result);
         verify(traineeService).createTrainee("Ana", "Lopez", null, null);
-        verifyNoInteractions(auth);
     }
 
     @ParameterizedTest
@@ -195,7 +189,6 @@ class GymFacadeTest {
         //Assert
         assertSame(created, result);
         verify(trainerService).createTrainer("Luis", "Perez", "Fitness");
-        verifyNoInteractions(auth);
     }
 
     @ParameterizedTest
@@ -336,31 +329,7 @@ class GymFacadeTest {
         assertEquals(0.0, meterRegistry.get("gym.trainings.created").counter().count());
     }
 
-    @Test
-    void getTraining_returnsServiceResult() {
-        //Arrange
-        Training training = new Training();
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(true);
-        when(trainingService.getTraining(3L)).thenReturn(training);
 
-        //Act
-        Training result = gymFacade.getTraining(USERNAME, PASSWORD, 3L);
-
-        //Assert
-        assertSame(training, result);
-        verify(auth).authorize(USERNAME, PASSWORD);
-        verify(trainingService).getTraining(3L);
-    }
-
-    @Test
-    void getTraining_rejectsInvalidCredentials() {
-        when(auth.authorize(USERNAME, PASSWORD)).thenReturn(false);
-
-        assertThrows(AuthenticationException.class, () -> gymFacade.getTraining(USERNAME, PASSWORD, 1L));
-
-        verify(auth).authorize(USERNAME, PASSWORD);
-        verifyNoInteractions(trainingService);
-    }
 
     @ParameterizedTest
     @ValueSource(strings = {"profile", "update", "history", "status"})
@@ -407,7 +376,7 @@ class GymFacadeTest {
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class, create);
-        verifyNoInteractions(traineeService, auth);
+        verifyNoInteractions(traineeService);
     }
 
     @ParameterizedTest
@@ -419,7 +388,7 @@ class GymFacadeTest {
 
         //Act / Assert
         assertThrows(IllegalArgumentException.class, create);
-        verifyNoInteractions(traineeService, auth);
+        verifyNoInteractions(traineeService);
     }
 
     @ParameterizedTest
@@ -435,7 +404,7 @@ class GymFacadeTest {
         assertThrows(IllegalArgumentException.class, createFirst);
         assertThrows(IllegalArgumentException.class, createLast);
         assertThrows(IllegalArgumentException.class, createSpecialization);
-        verifyNoInteractions(trainerService, auth);
+        verifyNoInteractions(trainerService);
     }
 
     @Test

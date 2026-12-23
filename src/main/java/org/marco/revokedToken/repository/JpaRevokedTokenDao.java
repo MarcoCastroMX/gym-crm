@@ -7,7 +7,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public class JpaRevokedTokenDao implements RevokedTokenDao {
@@ -22,19 +21,9 @@ public class JpaRevokedTokenDao implements RevokedTokenDao {
     }
 
     @Override
-    public Optional<RevokedToken> findByTokenId(String jwtTokenId) {
-        return em.createQuery("SELECT t FROM RevokedToken t WHERE t.jwtTokenId = :token",RevokedToken.class)
-                .setParameter("token",jwtTokenId)
-                .getResultList()
-                .stream()
-                .findFirst();
-    }
-
-    @Override
-    public int deleteAllExpiredTokens() {
-        Date currentDate = new Date(System.currentTimeMillis());
+    public int deleteAllExpiredTokens(Date cutoff) {
         List<RevokedToken> list = em.createQuery("SELECT t FROM RevokedToken t WHERE t.expiration < :now",RevokedToken.class)
-                .setParameter("now",currentDate)
+                .setParameter("now",cutoff)
                 .getResultList();
 
         for(RevokedToken token :list){

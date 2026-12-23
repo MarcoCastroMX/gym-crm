@@ -62,40 +62,7 @@ class JpaTrainingDaoTest {
         assertEquals(typeId, persisted.getType().getId());
     }
 
-    @Test
-    void findById_returnsMatchingTraining() {
-        //Arrange
-        TrainingType type = persistType("yoga");
-        Trainee trainee = persistTrainee("Ana", "Lopez", "Ana.Lopez");
-        Trainer trainer = persistTrainer("Jorge", "Santos", "Jorge.Santos", type);
-        Training expected = persistTraining(trainee, trainer, "Session", type, FROM, 30);
-        em.flush();
-        Long expectedId = expected.getId();
-        em.clear();
 
-        //Act
-        Optional<Training> result = trainingDao.findById(expectedId);
-
-        //Assert
-        assertTrue(result.isPresent());
-        assertEquals(expectedId, result.orElseThrow().getId());
-    }
-
-    @Test
-    void findById_returnsEmptyWhenIdDoesNotExist() {
-        //Arrange
-        TrainingType type = persistType("yoga");
-        Trainee trainee = persistTrainee("Ana", "Lopez", "Ana.Lopez");
-        Trainer trainer = persistTrainer("Jorge", "Santos", "Jorge.Santos", type);
-        persistTraining(trainee, trainer, "Existing", type, FROM, 30);
-        em.flush();
-
-        //Act
-        Optional<Training> result = trainingDao.findById(Long.MAX_VALUE);
-
-        //Assert
-        assertTrue(result.isEmpty());
-    }
 
     @ParameterizedTest(name = "trainee criteria: {0}")
     @MethodSource("traineeCriteriaScenarios")

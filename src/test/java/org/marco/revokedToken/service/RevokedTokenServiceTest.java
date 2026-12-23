@@ -1,5 +1,8 @@
 package org.marco.revokedToken.service;
 
+import java.time.Clock;
+import java.time.ZoneOffset;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,6 +22,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class RevokedTokenServiceTest {
+    @Test
+    void cleanup_retainsTokensThroughTheClockTolerance() {
+        Instant now = Instant.parse("2030-01-01T00:00:00Z");
+        var cleanup = new RevokedTokenService(Clock.fixed(now, ZoneOffset.UTC));
+        cleanup.setRevokedTokenDao(dao);
+        cleanup.deleteAllExpiredTokens();
+        Mockito.verify(dao).deleteAllExpiredTokens(Date.from(now.minusSeconds(60)));
+    }
+
     private static final Instant EXPIRATION = Instant.parse("2030-01-01T00:00:00Z");
 
     @Mock
@@ -47,13 +59,4 @@ class RevokedTokenServiceTest {
         verifyNoInteractions(dao);
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = " ")
-    void isRevoked_rejectsMissingTokenId(String jti) {
-        var exception = assertThrows(IllegalArgumentException.class, () -> service.isRevoked(jti));
-
-        assertEquals("Token ID is required", exception.getMessage());
-        verifyNoInteractions(dao);
-    }
 }

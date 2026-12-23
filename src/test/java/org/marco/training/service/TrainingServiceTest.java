@@ -190,31 +190,7 @@ class TrainingServiceTest {
         verifyNoInteractions(trainingDao, trainee2TrainerDao);
     }
 
-    @Test
-    void getTraining_returnsExistingTraining() {
-        //Arrange
-        Training training = new Training(new Trainee(), new Trainer(), TRAINING_NAME,
-                new TrainingType(TYPE_NAME), TRAINING_DATE, DURATION);
-        when(trainingDao.findById(30L)).thenReturn(Optional.of(training));
 
-        //Act
-        Training result = trainingService.getTraining(30L);
-
-        //Assert
-        assertSame(training, result);
-    }
-
-    @Test
-    void getTraining_throwsWhenIdDoesNotExist() {
-        //Arrange
-        when(trainingDao.findById(99L)).thenReturn(Optional.empty());
-
-        //Act
-        Executable get = () -> trainingService.getTraining(99L);
-
-        //Assert
-        assertThrows(EntityNotFoundException.class, get);
-    }
 
     @Test
     void getTraineesTrainingList_resolvesTrainingTypeAndPassesFiltersToDao() {

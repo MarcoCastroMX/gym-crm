@@ -9,7 +9,6 @@ import org.marco.exception.EntityNotFoundException;
 import org.marco.trainer.model.Trainer;
 import org.marco.trainingType.model.TrainingType;
 import org.marco.user.dto.CreatedUser;
-import org.marco.user.model.User;
 import org.marco.trainer.repository.TrainerDao;
 import org.marco.trainingType.repository.TrainingTypeDao;
 import org.marco.user.service.UserService;
@@ -58,18 +57,6 @@ public class TrainerService {
         trainer.getUser().setActive(updatedTrainer.isActive());
 
         LOGGER.info("Trainer updated correctly with id: {}",trainer.getId());
-        return trainer;
-    }
-
-    @Transactional
-    public Trainer changePassword(String username, String newPassword){
-        if(newPassword == null || newPassword.isEmpty()){
-            LOGGER.warn("Value for new password is not accepted");
-            throw new IllegalArgumentException("Password must not be empty");
-        }
-        Trainer trainer = getTrainer(username);
-        trainer.getUser().setPassword(newPassword);
-        LOGGER.info("Trainer password changed for id: {}", trainer.getId());
         return trainer;
     }
 
